@@ -44,10 +44,10 @@ Python `3.12` is required (`>=3.12,<3.14`).
 
 ### Option A: Conda (Recommended)
 
-#### 1. Create environment directly from `environment.yml`
+#### 1. Create environment directly from `conda-environment.yml`
 
 ```bash
-conda env create -f environment.yml && conda activate adenosine-profiler && python app.py
+conda env create -f conda-environment.yml && conda activate adenosine-profiler && python app.py
 ```
 
 #### 2. Step-by-step `conda` + `pip` setup
