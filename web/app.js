@@ -268,9 +268,11 @@ function bindSingleWorkspaceEvents() {
     presetSelect.value = matchedKey || "__custom__";
   });
 
-  thresholdSlider.addEventListener("input", () => {
-    thresholdValue.textContent = Number(thresholdSlider.value).toFixed(1);
-  });
+  if (thresholdSlider && thresholdValue) {
+    thresholdSlider.addEventListener("input", () => {
+      thresholdValue.textContent = Number(thresholdSlider.value).toFixed(1);
+    });
+  }
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -322,7 +324,8 @@ function bindSingleWorkspaceEvents() {
 
 async function runSinglePrediction() {
   const smiles = document.getElementById("smiles-input").value.trim();
-  const threshold = Number(document.getElementById("threshold-slider").value);
+  const sliderEl = document.getElementById("threshold-slider");
+  const threshold = sliderEl ? Number(sliderEl.value) : 6.0;
   const statusBar = document.getElementById("single-status-bar");
   const btn = document.getElementById("btn-profile-molecule");
 
@@ -996,21 +999,27 @@ function renderGpcrCatalogTable() {
   const tbody = document.querySelector("#gpcr-catalog-table tbody");
   if (!tbody) return;
   tbody.innerHTML = (state.catalog || [])
-    .map(
-      (r) => `<tr>
+    .map((r) => {
+      const pdbId = r["PDB ID"] || "";
+      const dlHtml =
+        r.available_local !== false && pdbId && pdbId !== "N/A"
+          ? `<a class="btn btn-secondary btn-sm" href="/api/structures/${encodeURIComponent(pdbId)}" download="${escapeHtml(r.File || `${pdbId}.pdb`)}">Download PDB${r.size_kb ? ` (${fmtNum(r.size_kb, 0)} KB)` : ""}</a>`
+          : `<span class="muted-note">Unavailable</span>`;
+      return `<tr>
         <td><strong>${escapeHtml(r.Subtype)}</strong></td>
         <td><span class="badge ${r.State === "Active" ? "badge-green" : "badge-cyan"}">${escapeHtml(r.State)}</span></td>
-        <td class="mono">${escapeHtml(r["PDB ID"])}</td>
+        <td class="mono">${escapeHtml(pdbId)}</td>
         <td>${escapeHtml(r.Method)}</td>
         <td class="mono">${escapeHtml(r.Resolution)}</td>
         <td>${escapeHtml(r["Ligand / Complex"])}</td>
         <td>${escapeHtml(r.Reference)}</td>
-      </tr>`
-    )
+        <td>${dlHtml}</td>
+      </tr>`;
+    })
     .join("");
 }
 
-function loadGpcrStructure() {
+async function loadGpcrStructure() {
   const subtype = document.getElementById("gpcr-subtype-select").value || "A2A";
   const confState = state.gpcrState || "active";
   const key = `${subtype}_${confState}`;
@@ -1018,13 +1027,22 @@ function loadGpcrStructure() {
   const info = state.receptors[subtype] && state.receptors[subtype][confState];
   if (!info) return;
 
+  const pdbId = info.pdb_id;
   document.getElementById("gpcr-viewer-title").textContent = info.title || `Human ${subtype} (${confState})`;
-  document.getElementById("gpcr-pdb-badge").textContent = info.pdb_id === "NONE" ? "AlphaFold AF-P29275" : `PDB: ${info.pdb_id}`;
+  document.getElementById("gpcr-pdb-badge").textContent = pdbId.startsWith("AF-") ? `AlphaFold ${pdbId}` : `PDB: ${pdbId}`;
+
+  const dlBtn = document.getElementById("btn-dl-active-gpcr-pdb");
+  if (dlBtn) {
+    dlBtn.href = `/api/structures/${encodeURIComponent(pdbId)}`;
+    dlBtn.setAttribute("download", info.local_file || `${pdbId}.pdb`);
+    dlBtn.textContent = `Download ${pdbId}.pdb`;
+  }
 
   document.getElementById("gpcr-meta-body").innerHTML = `
     <div class="kv-list">
       <div class="kv-row"><span class="kv-key">Subtype &amp; State</span><span class="kv-val">Human ${escapeHtml(subtype)} (${escapeHtml(confState)})</span></div>
-      <div class="kv-row"><span class="kv-key">PDB Identifier</span><span class="kv-val mono">${escapeHtml(info.pdb_id)}</span></div>
+      <div class="kv-row"><span class="kv-key">PDB Identifier</span><span class="kv-val mono">${escapeHtml(pdbId)}</span></div>
+      <div class="kv-row"><span class="kv-key">Prepared Local File</span><span class="kv-val mono">${escapeHtml(info.local_file || `${pdbId}.pdb`)}</span></div>
       <div class="kv-row"><span class="kv-key">Experimental Method</span><span class="kv-val">${escapeHtml(info.method)}</span></div>
       <div class="kv-row"><span class="kv-key">Resolution</span><span class="kv-val mono">${escapeHtml(info.resolution)}</span></div>
       <div class="kv-row"><span class="kv-key">Co-Complex Ligand</span><span class="kv-val">${escapeHtml(info.ligand_name)} (${escapeHtml(info.ccd)})</span></div>
@@ -1037,40 +1055,34 @@ function loadGpcrStructure() {
   const container = document.getElementById("gpcr-3d-viewer");
   const overlay = document.getElementById("gpcr-3d-status");
 
-  if (info.pdb_id === "NONE") {
-    container.innerHTML = "";
-    overlay.classList.remove("hidden");
-    overlay.textContent = "No experimental inactive PDB structure exists for Human A2B. Structural modeling relies on AlphaFold DB (AF-P29275).";
-    state.gpcrLoadedKey = key;
-    return;
-  }
-
   if (typeof $3Dmol === "undefined") {
     overlay.classList.remove("hidden");
-    overlay.textContent = `3Dmol.js CDN unavailable offline. Inspect PDB ${info.pdb_id} directly on RCSB PDB.`;
+    overlay.textContent = `3Dmol.js CDN unavailable offline. Use the Download ${pdbId}.pdb button above to inspect locally.`;
     return;
   }
 
   overlay.classList.remove("hidden");
-  overlay.textContent = `Downloading PDB:${info.pdb_id} from RCSB...`;
+  overlay.textContent = `Loading prepared local structure ${pdbId}.pdb...`;
   container.innerHTML = "";
 
   try {
+    const resp = await fetch(`/api/structures/${encodeURIComponent(pdbId)}`);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const pdbText = await resp.text();
     const viewer = $3Dmol.createViewer(container, { backgroundColor: "#0b1120" });
-    $3Dmol.download(`pdb:${info.pdb_id}`, viewer, {}, () => {
-      viewer.setStyle({}, { cartoon: { color: "spectrum" } });
-      if (info.ccd && info.ccd !== "N/A") {
-        viewer.setStyle({ resn: info.ccd }, { stick: { radius: 0.25, colorscheme: "greenCarbon" }, sphere: { scale: 0.35 } });
-      }
-      viewer.zoomTo();
-      viewer.render();
-      overlay.classList.add("hidden");
-      state.gpcrViewer = viewer;
-      state.gpcrLoadedKey = key;
-    });
+    viewer.addModel(pdbText, "pdb");
+    viewer.setStyle({}, { cartoon: { color: "spectrum" } });
+    if (info.ccd && info.ccd !== "N/A") {
+      viewer.setStyle({ resn: info.ccd }, { stick: { radius: 0.25, colorscheme: "greenCarbon" }, sphere: { scale: 0.35 } });
+    }
+    viewer.zoomTo();
+    viewer.render();
+    overlay.classList.add("hidden");
+    state.gpcrViewer = viewer;
+    state.gpcrLoadedKey = key;
   } catch (err) {
     overlay.classList.remove("hidden");
-    overlay.textContent = `Failed loading PDB:${info.pdb_id}: ${err.message}`;
+    overlay.textContent = `Failed loading local structure ${pdbId}: ${err.message}`;
   }
 }
 
@@ -1125,9 +1137,11 @@ async function loadProvenance() {
 function bindBatchWorkspaceEvents() {
   const slider = document.getElementById("batch-threshold-slider");
   const valEl = document.getElementById("batch-threshold-value");
-  slider.addEventListener("input", () => {
-    valEl.textContent = Number(slider.value).toFixed(1);
-  });
+  if (slider && valEl) {
+    slider.addEventListener("input", () => {
+      valEl.textContent = Number(slider.value).toFixed(1);
+    });
+  }
 
   document.getElementById("btn-load-sample-batch").addEventListener("click", () => {
     const lines = Object.values(state.presets).map((p) => p.smiles);
@@ -1138,10 +1152,26 @@ function bindBatchWorkspaceEvents() {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       const text = String(reader.result || "");
-      const parsed = parseSmilesFromUpload(text);
-      document.getElementById("batch-smiles-textarea").value = parsed.join("\n");
+      const statusBar = document.getElementById("batch-status-bar");
+      try {
+        const parsed = await apiJson("/api/batch/parse", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ raw_text: text }),
+        });
+        const list = parsed.smiles_list || [];
+        document.getElementById("batch-smiles-textarea").value = list.join("\n");
+        setBanner(
+          statusBar,
+          `Loaded ${list.length} SMILES from "${file.name}" (detected column: ${parsed.detected_column || "auto"}).`,
+          "info"
+        );
+      } catch {
+        const fallback = parseSmilesFromUpload(text);
+        document.getElementById("batch-smiles-textarea").value = fallback.join("\n");
+      }
     };
     reader.readAsText(file);
     e.target.value = "";
@@ -1188,7 +1218,8 @@ async function runBatchScreening() {
     .map((l) => l.trim().split(/[\s,]+/)[0])
     .filter(Boolean);
 
-  const threshold = Number(document.getElementById("batch-threshold-slider").value);
+  const batchSliderEl = document.getElementById("batch-threshold-slider");
+  const threshold = batchSliderEl ? Number(batchSliderEl.value) : 6.0;
   const statusBar = document.getElementById("batch-status-bar");
   const btn = document.getElementById("btn-run-batch");
 

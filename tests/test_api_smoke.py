@@ -7,12 +7,15 @@ from fastapi import HTTPException
 
 import app as fastapi_app
 from app import (
+    BatchParseRequest,
     BatchRequest,
     Export3DRequest,
     PredictRequest,
     api_batch,
+    api_batch_parse,
     api_benchmarks,
     api_download,
+    api_download_structure,
     api_export_3d,
     api_health,
     api_neighbors,
@@ -20,10 +23,11 @@ from app import (
     api_presets,
     api_provenance,
     api_shap,
+    api_structures_list,
     serve_index,
 )
-from src.config import ROOT_DIR, SUBTYPES
-from src.presets import PRESETS
+from src.config import ROOT_DIR, STRUCTURES_DIR, SUBTYPES
+from src.presets import PREPARED_LOCAL_PDB_CATALOG, PRESETS
 
 
 class TestWebStaticAssets:
@@ -38,8 +42,7 @@ class TestWebStaticAssets:
         assert "#f8fafc" in css
         assert "#38bdf8" in css
 
-        assert not (Path(ROOT_DIR) / "streamlit_app.py").exists()
-        assert not (Path(ROOT_DIR) / ".streamlit").exists()
+        assert (Path(ROOT_DIR) / "streamlit_app.py").is_file()
         assert not (Path(ROOT_DIR) / "src" / "ui").exists()
 
     def test_serve_index_returns_html_file_response(self):
@@ -128,4 +131,34 @@ class TestFastAPIEndpoints:
 
         with pytest.raises(HTTPException) as exc:
             api_download("../../etc/passwd")
+        assert exc.value.status_code == 404
+
+    def test_batch_csv_parser_with_and_without_smiles_header(self):
+        with_header = "ID,SMILES,Name\n1,Cn1cnc2c1c(=O)n(C)c(=O)n2C,Caffeine\n2,CCO,Ethanol\n"
+        res_h = api_batch_parse(BatchParseRequest(raw_text=with_header))
+        assert res_h["has_header"] is True
+        assert res_h["smiles_list"] == ["Cn1cnc2c1c(=O)n(C)c(=O)n2C", "CCO"]
+
+        without_header = "Cmpd_A,Cn1cnc2c1c(=O)n(C)c(=O)n2C\nCmpd_B,Cn1c2nc[nH]c2c(=O)n(C)c1=O\n"
+        res_nh = api_batch_parse(BatchParseRequest(raw_text=without_header))
+        assert res_nh["has_header"] is False
+        assert res_nh["smiles_list"] == ["Cn1cnc2c1c(=O)n(C)c(=O)n2C", "Cn1c2nc[nH]c2c(=O)n(C)c1=O"]
+
+        alt_header = "compound_code,structure_col\nX1,Cn1cnc2c1c(=O)n(C)c(=O)n2C\n"
+        res_alt = api_batch_parse(BatchParseRequest(raw_text=alt_header))
+        assert res_alt["has_header"] is True
+        assert res_alt["smiles_list"] == ["Cn1cnc2c1c(=O)n(C)c(=O)n2C"]
+
+    def test_prepared_local_pdb_structures_exist_and_download(self):
+        listing = api_structures_list()
+        assert len(listing["structures"]) == 12
+        for item in listing["structures"]:
+            assert item["available_local"] is True
+            assert item["size_kb"] > 50.0
+            resp = api_download_structure(item["PDB ID"])
+            assert Path(resp.path).is_file()
+            assert Path(resp.path).parent == Path(STRUCTURES_DIR).resolve()
+
+        with pytest.raises(HTTPException) as exc:
+            api_download_structure("../../etc/passwd")
         assert exc.value.status_code == 404

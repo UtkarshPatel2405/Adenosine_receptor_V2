@@ -23,6 +23,7 @@ from src.chem_utils import (
     qed_profile,
 )
 from src.config import APP_VERSION, OUTPUTS_DIR, PROCESSED_DATA_DIR, SUBTYPES
+from src.io_utils import list_prepared_local_pdbs, parse_batch_upload_text, resolve_local_pdb_path
 from src.predictor import predict
 from src.presets import GPCRDB_CATALOG_RECORDS, PRESETS, RECEPTOR_STRUCT_DB
 from src.provenance import provenance_payload
@@ -67,6 +68,10 @@ class BatchRequest(BaseModel):
 class Export3DRequest(BaseModel):
     smiles: str = Field(..., min_length=1, description="Input SMILES string")
     fmt: str = Field("sdf", description="Output 3D format: 'sdf' or 'pdb'")
+
+
+class BatchParseRequest(BaseModel):
+    raw_text: str = Field(..., description="Raw uploaded CSV, TSV, SMI, or TXT file content")
 
 
 def _normalize_qed_profile(raw: Optional[Dict[str, Any]]) -> Dict[str, Any]:
@@ -188,8 +193,32 @@ def api_presets() -> Dict[str, Any]:
     return {
         "presets": PRESETS,
         "receptors": RECEPTOR_STRUCT_DB,
-        "catalog": GPCRDB_CATALOG_RECORDS,
+        "catalog": list_prepared_local_pdbs(),
     }
+
+
+@app.post("/api/batch/parse")
+def api_batch_parse(req: BatchParseRequest) -> Dict[str, Any]:
+    return parse_batch_upload_text(req.raw_text)
+
+
+@app.get("/api/structures")
+def api_structures_list() -> Dict[str, Any]:
+    return {"structures": list_prepared_local_pdbs()}
+
+
+@app.get("/api/structures/{pdb_id}")
+def api_download_structure(pdb_id: str):
+    target_path = resolve_local_pdb_path(pdb_id)
+    if target_path is None or not target_path.is_file():
+        raise HTTPException(status_code=404, detail=f"Prepared local PDB structure '{pdb_id}' not found.")
+    if target_path.stat().st_size <= 100 or _is_lfs_pointer(target_path):
+        raise HTTPException(status_code=404, detail="Structure file is incomplete.")
+    return FileResponse(
+        path=str(target_path),
+        filename=target_path.name,
+        media_type="chemical/x-pdb",
+    )
 
 
 @app.post("/api/predict")

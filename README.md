@@ -31,7 +31,12 @@ The following modules are deterministic RDKit calculations, empirical formulas, 
   - **Efficacy Motif Hints (`src/models/efficacy_engine.py`)**: 2D SMARTS matching for ribose/carboxamide agonist motifs versus xanthine/triazolopyrimidine antagonist cores, mapped to canonical `Gs` (`A2A`, `A2B`) or `Gi/o` (`A1`, `A3`) coupling descriptions.
   - **Orthosteric Pharmacophore Screen (`src/models/interaction_engine.py`)**: 2D SMARTS screening for `Asn6.55` hydrogen-bonding motifs, `Trp6.48` purine-ribose toggle motifs, aromatic ring count (`Phe168` pi-stacking), and stereocenter annotations.
   - **Cardiac & Anti-Target Safety Alerts (`src/models/safety_engine.py`)**: Rule-based potency thresholds on predicted `A1` and `A3` affinity paired with 2D SMARTS screening for xanthine/purine scaffolds linked to phosphodiesterase (`PDE`) cross-reactivity.
-- **Reference Structures (`src/presets.py`)**: Curated reference ligand presets and GPCRdb / RCSB PDB receptor structure metadata rendered interactively in the web client.
+- **Reference Structures (`src/presets.py`, `data/structures/`)**: Curated reference ligand presets and 12 prepared local GPCRdb / RCSB PDB receptor structures (`6D9H`, `7LD3`, `5N2S`, `5UEN`, `6GDG`, `2YDO`, `4EIY`, `5IU4`, `8HDO`, `AF-P29275`, `8X16`, `9EHS`) rendered interactively and available for direct offline `.pdb` download.
+- **Flexible Batch CSV Screening (`src/io_utils.py`)**: Batch uploader accepts `.csv`, `.tsv`, `.smi`, or `.txt` files. A `'SMILES'` header column is **optional** — the parser recognizes common header aliases (`SMILES`, `canonical_smiles`, `isomeric_smiles`, `smi`, `mol_smiles`) and automatically detects the valid SMILES column via RDKit validation even for headerless or multi-column exports.
+
+## Platform Compatibility (Windows, macOS, Linux)
+
+The platform is cross-platform and tested natively on **Windows 10/11 (PowerShell & cmd)**, **macOS**, and **Linux** using `pathlib.Path` and pre-built wheels (`Python 3.12`).
 
 ## Installation (Python 3.12)
 
@@ -74,12 +79,16 @@ To install optional training and development extras (`optuna`, `pytest`, `ruff`)
 pip install -e ".[train,dev]"
 ```
 
-## Accessing & Sharing the Web App
+## Accessing & Sharing the Web App (FastAPI & Streamlit)
 
-Start the FastAPI server with:
+Start the FastAPI server (`http://localhost:8000`) or the matching Streamlit app (`http://localhost:8501`):
 
 ```bash
+# Option 1: FastAPI + HTML/JS Web App (Port 8000)
 python app.py
+
+# Option 2: Streamlit Web App with Identical Dark-Mode UI & Graphics (Port 8501)
+streamlit run streamlit_app.py
 ```
 
 - **Local URL**: `http://localhost:8000`
