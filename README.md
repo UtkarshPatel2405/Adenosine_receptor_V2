@@ -5,7 +5,9 @@ Multi-target QSAR and cheminformatics platform for predicting equilibrium bindin
 ## Overview
 
 Human adenosine receptors (`A1`, `A2A`, `A2B`, `A3`) are Class A GPCRs with conserved orthosteric binding pockets. This repository combines scaffold-split 3-model QSAR ensembles trained on curated human equilibrium binding data with deterministic RDKit physicochemical and SMARTS profiling modules served via a FastAPI and HTML/JS web application.
+
 Try the live webapp: https://adenosinereceptorv2-nszrmk2e5ecwrxpt5htqgy.streamlit.app/ 
+
 ### Pure `Ki` / `Kd` (`pKi`) Data Curation
 
 - **Sources**: Combines GPCRdb ligand exports (`data/raw/GPCRdb_*.xlsx`, aggregating ChEMBL and PDSP KiDatabase measurements) with human ChEMBL binding records (`CHEMBL226`, `CHEMBL251`, `CHEMBL255`, `CHEMBL256`).
