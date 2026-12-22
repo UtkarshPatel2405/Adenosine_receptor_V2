@@ -838,11 +838,11 @@ function renderEfficacySafetyAdmetTab(data) {
         <span class="kv-val"><span class="badge ${badgeClassFromText(safety.pde_cross_reactivity)}">${escapeHtml(safety.pde_cross_reactivity || "N/A")}</span></span>
       </div>
     </div>
-    <p class="muted-note mt-sm">Thresholds: High Risk &ge; 7.5 pKi, Moderate Risk &ge; 6.0 pKi; PDE alerts screened via xanthine/purine SMARTS.</p>`;
+    <p class="muted-note mt-sm">Thresholds: High &ge; 7.5 pKi (&le;32 nM), Moderate 6.0-7.5 pKi (32 nM-1 &mu;M). Note: A1 AV-block and rodent A3 mast-cell liabilities are agonist-mediated; binding models do not determine agonism vs. antagonism.</p>`;
 
   const cnsBadge = document.getElementById("cns-mpo-badge");
   const mpoScore = Number(cns.cns_mpo_score || 0);
-  cnsBadge.textContent = `CNS-MPO: ${fmtNum(mpoScore, 2)} / 6.0`;
+  cnsBadge.textContent = `CNS-MPO-like: ${fmtNum(mpoScore, 2)} / 6.0`;
   cnsBadge.className = `badge ${mpoScore >= 4.0 ? "badge-green" : mpoScore >= 3.0 ? "badge-amber" : "badge-cyan"}`;
 
   const mpoComps = cns.mpo_components || {};

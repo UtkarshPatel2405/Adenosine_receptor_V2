@@ -78,7 +78,7 @@ def run_y_randomization(
         "reg_alpha": 0.2,
         "reg_lambda": 2.0,
         "tree_method": "hist",
-        "n_jobs": 1,
+        "n_jobs": 4,
     }
 
     real_model = xgb.XGBRegressor(**xgb_cfg, random_state=42)

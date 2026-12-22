@@ -1,22 +1,22 @@
 {
   "A1": {
-    "XGBoost": 0.4081,
-    "LightGBM": 0.3824,
-    "RandomForest": 0.2095
+    "XGBoost": 0.9283,
+    "LightGBM": 0.0717,
+    "RandomForest": 0.0
   },
   "A2A": {
-    "XGBoost": 0.4069,
-    "LightGBM": 0.3805,
-    "RandomForest": 0.2126
+    "XGBoost": 0.7382,
+    "LightGBM": 0.2618,
+    "RandomForest": 0.0
   },
   "A2B": {
-    "XGBoost": 0.3838,
-    "LightGBM": 0.3562,
-    "RandomForest": 0.2599
+    "XGBoost": 0.9428,
+    "LightGBM": 0.0572,
+    "RandomForest": 0.0
   },
   "A3": {
-    "XGBoost": 0.4146,
-    "LightGBM": 0.3829,
-    "RandomForest": 0.2025
+    "XGBoost": 0.878,
+    "LightGBM": 0.122,
+    "RandomForest": 0.0
   }
 }

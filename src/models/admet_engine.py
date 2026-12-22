@@ -85,15 +85,21 @@ def evaluate_cns_admet(smiles: str) -> Dict[str, Any]:
     log_bb = (0.152 * c_logp) - (0.0148 * tpsa) + 0.139
     bbb_permeable = log_bb > -0.3 and tpsa < 90.0
 
+    if log_bb > -0.3 and tpsa < 90.0:
+        bbb_status = "High CNS Permeability (LogBB > -0.3)"
+    elif log_bb > -0.75:
+        bbb_status = "Moderate BBB Partitioning (-0.75 < LogBB <= -0.3)"
+    elif log_bb >= -1.0:
+        bbb_status = "Borderline BBB Partitioning (Near -1.0 Cutoff)"
+    else:
+        bbb_status = "Low BBB Partitioning (LogBB < -1.0)"
+
     if cns_mpo >= 4.0 and bbb_permeable:
         cns_class = "CNS-Penetrant (High BBB Permeability - Favorable for Central Targets)"
-        bbb_status = "High CNS Permeability (LogBB > -0.3)"
     elif cns_mpo >= 3.0:
         cns_class = "Moderate CNS Distribution (Balanced Central/Peripheral Exposure)"
-        bbb_status = "Moderate CNS Permeability"
     else:
         cns_class = "Peripherally-Restricted (Low CNS Penetration - Favorable for Peripheral Targets)"
-        bbb_status = "Low CNS Permeability (LogBB < -0.3)"
 
     return {
         "cns_mpo_score": round(cns_mpo, 2),

@@ -961,18 +961,257 @@ def _inject_light_css() -> None:
         div[data-testid="stButton"] button:hover,
         div[data-testid="stDownloadButton"] button:hover,
         div.stButton > button:hover,
-        div.stDownloadButton > button:hover,
+        div.stDownloadButton > button:focus,
         div[data-testid="stButton"] button:focus,
         div[data-testid="stDownloadButton"] button:focus,
-        div.stButton > button:focus,
-        div.stDownloadButton > button:focus {
+        div.stButton > button:focus {
           background-color: #0369A1 !important;
           color: #FFFFFF !important;
           border: none !important;
         }
+        /* Platform Guide & Scientific Workflow Modal Hub */
+        div[data-testid="stDialog"] div[role="dialog"] {
+          width: 85vw !important;
+          max-width: 1100px !important;
+          max-height: 82vh !important;
+          background: #FFFFFF !important;
+          border: 1px solid #E2E8F0 !important;
+          border-radius: 14px !important;
+        }
+        div[data-testid="stDialog"] div[role="dialog"] > div:last-child {
+          max-height: calc(82vh - 58px) !important;
+          overflow-y: auto !important;
+        }
+        div[data-testid="stDialog"] div[role="radiogroup"] {
+          display: flex !important;
+          flex-direction: column !important;
+          gap: 6px !important;
+          background: #F8FAFC !important;
+          border: 1px solid #E2E8F0 !important;
+          border-radius: 10px !important;
+          padding: 10px !important;
+        }
+        div[data-testid="stDialog"] div[role="radiogroup"] label {
+          width: 100% !important;
+          margin: 0 !important;
+          padding: 9px 12px !important;
+          border-radius: 8px !important;
+          border-left: 3px solid transparent !important;
+          background: transparent !important;
+          transition: background-color 0.15s ease;
+        }
+        div[data-testid="stDialog"] div[role="radiogroup"] label:hover {
+          background: #E2E8F0 !important;
+        }
+        div[data-testid="stDialog"] div[role="radiogroup"] label:has(input:checked) {
+          background: #E0F2FE !important;
+          border-left: 3px solid #0284C7 !important;
+        }
+        div[data-testid="stDialog"] div[role="radiogroup"] label:has(input:checked) p {
+          color: #0369A1 !important;
+          font-weight: 700 !important;
+        }
+        div[data-testid="stDialog"] div[role="radiogroup"] label > div:first-child {
+          display: none !important;
+        }
+        div[data-testid="stDialog"] div[role="radiogroup"] p {
+          font-size: 13px !important;
+          font-weight: 600 !important;
+          color: #334155 !important;
+          margin: 0 !important;
+        }
+        .guide-subtitle {
+          font-size: 13.5px;
+          color: #475569 !important;
+          margin: -4px 0 14px;
+          padding-bottom: 12px;
+          border-bottom: 1px solid #E2E8F0;
+        }
+        .guide-pane-h3 {
+          margin: 0 0 8px !important;
+          font-size: 17px !important;
+          font-weight: 800 !important;
+          color: #0F172A !important;
+        }
+        .guide-pane-h4 {
+          margin: 16px 0 8px !important;
+          font-size: 14px !important;
+          font-weight: 700 !important;
+          color: #0F172A !important;
+          text-transform: uppercase;
+          letter-spacing: 0.03em;
+        }
+        .guide-prose {
+          font-size: 13.5px;
+          line-height: 1.55;
+          color: #334155 !important;
+          margin: 0 0 12px;
+        }
+        .guide-flow-grid {
+          display: grid;
+          grid-template-columns: 1fr auto 1fr auto 1fr;
+          align-items: stretch;
+          gap: 8px;
+          margin: 12px 0 16px;
+        }
+        .guide-step-card {
+          background: #F8FAFC;
+          border: 1px solid #E2E8F0;
+          border-radius: 10px;
+          padding: 12px 13px;
+        }
+        .guide-step-head {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 13px;
+          font-weight: 700;
+          color: #0F172A !important;
+          margin-bottom: 5px;
+        }
+        .guide-step-body {
+          font-size: 12.5px;
+          line-height: 1.45;
+          color: #475569 !important;
+        }
+        .guide-arrow {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: #0284C7 !important;
+          font-weight: 800;
+          font-size: 18px;
+        }
+        .guide-table {
+          width: 100%;
+          border-collapse: collapse;
+          font-size: 13px;
+          border: 1px solid #E2E8F0;
+          border-radius: 8px;
+          overflow: hidden;
+          margin: 8px 0 14px;
+        }
+        .guide-table th {
+          background: #F8FAFC;
+          color: #0F172A !important;
+          font-weight: 700;
+          text-align: left;
+          padding: 9px 11px;
+          border-bottom: 1px solid #E2E8F0;
+        }
+        .guide-table td {
+          padding: 9px 11px;
+          border-bottom: 1px solid #E2E8F0;
+          color: #334155 !important;
+          vertical-align: top;
+          line-height: 1.45;
+        }
+        .guide-table tr:last-child td {
+          border-bottom: none;
+        }
+        .triage-pill {
+          display: inline-block;
+          padding: 2px 9px;
+          border-radius: 999px;
+          font-size: 11.5px;
+          font-weight: 700;
+          border: 1px solid transparent;
+          white-space: nowrap;
+        }
+        .triage-go {
+          background: #ECFDF5;
+          border-color: #A7F3D0;
+          color: #065F46 !important;
+        }
+        .triage-opt {
+          background: #FEF3C7;
+          border-color: #FDE68A;
+          color: #92400E !important;
+        }
+        .triage-drop {
+          background: #FFE4E6;
+          border-color: #FECDD3;
+          color: #9F1239 !important;
+        }
+        .guide-callout {
+          background: #F0F9FF;
+          border: 1px solid #BAE6FD;
+          border-left: 4px solid #0284C7;
+          border-radius: 8px;
+          padding: 11px 14px;
+          font-size: 13px;
+          line-height: 1.5;
+          color: #0F172A !important;
+          margin: 12px 0;
+        }
+        .guide-callout.warn {
+          background: #FFFBEB;
+          border-color: #FDE68A;
+          border-left-color: #D97706;
+          color: #78350F !important;
+        }
+        .guide-svg-box {
+          background: #F8FAFC;
+          border: 1px solid #E2E8F0;
+          border-radius: 10px;
+          padding: 12px;
+          margin: 10px 0 14px;
+        }
+        .model-card-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 10px;
+          margin: 10px 0 14px;
+        }
+        .model-card-item {
+          background: #F8FAFC;
+          border: 1px solid #E2E8F0;
+          border-radius: 8px;
+          padding: 10px 12px;
+        }
+        .model-card-k {
+          font-size: 11px;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+          color: #64748B !important;
+          margin-bottom: 3px;
+        }
+        .model-card-v {
+          font-size: 13px;
+          color: #0F172A !important;
+          line-height: 1.4;
+        }
         @media (max-width: 1024px) {
           .subtype-cards-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+        @media (max-width: 768px) {
+          div[data-testid="stDialog"] div[role="dialog"] {
+            width: 96vw !important;
+          }
+          div[data-testid="stDialog"] div[role="radiogroup"] {
+            flex-direction: row !important;
+            overflow-x: auto !important;
+            flex-wrap: nowrap !important;
+          }
+          div[data-testid="stDialog"] div[role="radiogroup"] label {
+            width: auto !important;
+            white-space: nowrap !important;
+            border-left: none !important;
+            border-bottom: 3px solid transparent !important;
+          }
+          div[data-testid="stDialog"] div[role="radiogroup"] label:has(input:checked) {
+            border-left: none !important;
+            border-bottom: 3px solid #0284C7 !important;
+          }
+          .guide-flow-grid,
+          .model-card-grid {
+            grid-template-columns: 1fr;
+          }
+          .guide-arrow {
+            transform: rotate(90deg);
           }
         }
         @media (max-width: 640px) {
@@ -1012,33 +1251,316 @@ def _apply_quick_tour(tour_key: str) -> None:
     st.session_state["quick_tour_callout"] = cfg["callout"]
 
 
-@st.dialog("Platform Guide & Quick Cheat Sheet", width="large")
+_GUIDE_SECTIONS = [
+    "Quickstart & Workflow",
+    "Potency & Selectivity Triage",
+    "Confidence (AD & MAPIE) & SHAP",
+    "3D Conformers & Receptor PDBs",
+    "ADMET & Off-Target Safety",
+    "Batch Specs & Model Card",
+]
+
+
+@st.dialog("Platform Guide & Scientific Workflow", width="large")
 def _open_guide_modal() -> None:
     st.markdown(
-        """
-        <div class="cheat-row">
-          <div class="cheat-num">1</div>
-          <div class="cheat-text"><strong>Potency &amp; Selectivity:</strong> Enter a SMILES or preset above. Active hits score <strong>&ge; 6.0 pKi</strong> (&le; 1 &mu;M); inspect the 4-subtype radar to check selectivity over A1, A2A, A2B, or A3.</div>
-        </div>
-        <div class="cheat-row">
-          <div class="cheat-num">2</div>
-          <div class="cheat-text"><strong>Uncertainty &amp; Domain:</strong> Wide <strong>90% MAPIE intervals</strong> or an <strong>Outside AD</strong> pill warn when a scaffold differs from curated ChEMBL/GPCRdb training chemistry.</div>
-        </div>
-        <div class="cheat-row">
-          <div class="cheat-num">3</div>
-          <div class="cheat-text"><strong>3D Structures:</strong> Inspect 2D/3D MMFF94 ligand conformers and view or download 12 prepared local active/inactive GPCRdb receptor <code>.pdb</code> structures.</div>
-        </div>
-        <div class="cheat-row">
-          <div class="cheat-num">4</div>
-          <div class="cheat-text"><strong>ADMET &amp; Safety:</strong> Check Pfizer CNS-MPO brain penetration, Lipinski/Veber compliance, PAINS alerts, and A1 cardiac or A3 mast-cell flags.</div>
-        </div>
-        <div class="cheat-row">
-          <div class="cheat-num">5</div>
-          <div class="cheat-text"><strong>Explainability &amp; Batch:</strong> View TreeSHAP drivers and nearest experimental analogs, or screen up to 250 CSV/SMI compounds in <em>Batch Virtual Screening</em>.</div>
-        </div>
-        """,
+        '<div class="guide-subtitle">Decision thresholds, model methodology, and interpretation guide for Adenosine Receptor (A1, A2A, A2B, A3) discovery</div>',
         unsafe_allow_html=True,
     )
+    nav_col, content_col = st.columns([0.27, 0.73], gap="large")
+    with nav_col:
+        active_sec = st.radio(
+            "Guide Navigation",
+            options=_GUIDE_SECTIONS,
+            index=0,
+            key="guide_nav_section",
+            label_visibility="collapsed",
+        )
+
+    with content_col:
+        if active_sec == "Quickstart & Workflow":
+            st.markdown(
+                """
+                <h3 class="guide-pane-h3">End-to-End Medicinal Chemistry Workflow</h3>
+                <p class="guide-prose">Go from raw SMILES or library table to uncertainty-calibrated adenosine receptor hit triage in three steps.</p>
+                <div class="guide-flow-grid">
+                  <div class="guide-step-card">
+                    <div class="guide-step-head">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" stroke="#0284C7" stroke-width="2"/><path d="M7 12h10M7 8h6M7 16h8" stroke="#0284C7" stroke-width="2" stroke-linecap="round"/></svg>
+                      <span>1. Input &amp; Screen</span>
+                    </div>
+                    <div class="guide-step-body">Paste any canonical/isomeric SMILES, load a curated reference preset (e.g., <em>ZM241385</em>, <em>Caffeine</em>), or upload up to 250 compounds in Batch Screening.</div>
+                  </div>
+                  <div class="guide-arrow" aria-hidden="true">&#8594;</div>
+                  <div class="guide-step-card">
+                    <div class="guide-step-head">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><polygon points="12,3 21,12 12,21 3,12" stroke="#0284C7" stroke-width="2" fill="#E0F2FE"/><circle cx="12" cy="12" r="2.5" fill="#0369A1"/></svg>
+                      <span>2. Triage &amp; Validate</span>
+                    </div>
+                    <div class="guide-step-body">Check potency (<code>pKi &ge; 6.0</code>), inspect subtype selectivity on the 4-axis radar, verify <code>Inside AD</code>, and confirm narrow 90% MAPIE bounds.</div>
+                  </div>
+                  <div class="guide-arrow" aria-hidden="true">&#8594;</div>
+                  <div class="guide-step-card">
+                    <div class="guide-step-head">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 4v10l-7 4-7-4V7l7-4z" stroke="#0284C7" stroke-width="2"/><path d="M12 12l7-4M12 12v9M12 12L5 8" stroke="#0284C7" stroke-width="1.8"/></svg>
+                      <span>3. Inspect &amp; Export</span>
+                    </div>
+                    <div class="guide-step-body">Review TreeSHAP drivers, inspect MMFF94 3D conformers alongside pre-cleaned GPCRdb <code>.pdb</code> receptors, and download ranked CSV or SDF hits.</div>
+                  </div>
+                </div>
+
+                <h4 class="guide-pane-h4">Worked Benchmark Comparison: What Good vs. Bad Looks Like</h4>
+                <table class="guide-table">
+                  <thead>
+                    <tr>
+                      <th>Reference Ligand</th>
+                      <th>Expected Profile</th>
+                      <th>Radar &amp; CNS-MPO Signature</th>
+                      <th>Triage Verdict</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>Caffeine</strong><br><span class="muted-note">Weak pan-antagonist</span></td>
+                      <td>Predicted <code>pKi ~ 4.5 - 5.0</code> across all 4 subtypes (<code>Ki &gt; 10 &mu;M</code>)</td>
+                      <td>Flat, compact polygon across A1/A2A/A2B/A3; high Pfizer CNS-MPO (&ge; 4.5)</td>
+                      <td><span class="triage-pill triage-drop">Deprioritize</span><br><span class="muted-note">Too weak &amp; non-selective as a lead anchor</span></td>
+                    </tr>
+                    <tr>
+                      <td><strong>ZM241385</strong><br><span class="muted-note">Selective A2A antagonist</span></td>
+                      <td><code>A2A pKi &gt; 8.5</code> (sub-10 nM) with <code>&gt; 100x</code> selectivity over A1 and A3</td>
+                      <td>Sharp radial spike toward Human A2A; strong subtype separation ratios</td>
+                      <td><span class="triage-pill triage-go">Advance</span><br><span class="muted-note">Benchmark potency &amp; subtype selectivity</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div class="guide-callout"><strong>How to Act:</strong> Start with the worked presets (<em>Caffeine</em> vs. <em>ZM241385</em>) to calibrate your visual baseline before evaluating new synthetic analogs.</div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        elif active_sec == "Potency & Selectivity Triage":
+            st.markdown(
+                """
+                <h3 class="guide-pane-h3">Potency Scale &amp; Subtype Selectivity Thresholds</h3>
+                <p class="guide-prose">Affinities are predicted in logarithmic equilibrium units, <code>pKi = -log10(Ki in Molar)</code>. A value of <code>pKi &ge; 6.0</code> (<code>Ki &le; 1 &mu;M</code>) marks the standard primary screening hit cutoff, while <code>pKi &ge; 8.0</code> (<code>Ki &le; 10 nM</code>) reflects lead-like binding potency.</p>
+
+                <table class="guide-table">
+                  <thead>
+                    <tr>
+                      <th>Evaluation Axis</th>
+                      <th><span class="triage-pill triage-go">Advance</span></th>
+                      <th><span class="triage-pill triage-opt">Optimize</span></th>
+                      <th><span class="triage-pill triage-drop">Deprioritize</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>Primary Target Potency</strong></td>
+                      <td><code>&ge; 7.5 pKi</code><br>(&le; 30 nM Ki)</td>
+                      <td><code>6.0 - 7.4 pKi</code><br>(40 nM - 1 &mu;M Ki)</td>
+                      <td><code>&lt; 6.0 pKi</code><br>(&gt; 1 &mu;M Ki)</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Subtype Selectivity</strong><br><span class="muted-note">(&Delta;pKi vs. closest off-target)</span></td>
+                      <td><code>&ge; 1.5 log units</code><br>(&ge; 30-fold selectivity)</td>
+                      <td><code>0.5 - 1.4 log units</code><br>(3- to 25-fold)</td>
+                      <td><code>&lt; 0.5 log units</code><br>(Promiscuous profile)</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <h4 class="guide-pane-h4">Visual Radar Interpretation Schematic</h4>
+                <div class="guide-svg-box">
+                  <svg viewBox="0 0 640 210" width="100%" height="auto" role="img" aria-label="Comparison between a selective spiked radar profile and a promiscuous broad radar profile">
+                    <!-- Left: Selective Profile -->
+                    <g transform="translate(155,105)">
+                      <text x="0" y="-88" text-anchor="middle" font-size="12.5" font-weight="700" fill="#065F46">Selective Profile (Ideal A2A Spike)</text>
+                      <polygon points="0,-60 60,0 0,60 -60,0" fill="none" stroke="#CBD5E1" stroke-width="1"/>
+                      <polygon points="0,-35 35,0 0,35 -35,0" fill="none" stroke="#E2E8F0" stroke-width="1"/>
+                      <line x1="0" y1="-65" x2="0" y2="65" stroke="#CBD5E1" stroke-width="1"/>
+                      <line x1="-65" y1="0" x2="65" y2="0" stroke="#CBD5E1" stroke-width="1"/>
+                      <polygon points="0,-16 58,0 0,18 -16,0" fill="rgba(5,150,105,0.22)" stroke="#059669" stroke-width="2.2"/>
+                      <text x="0" y="-70" text-anchor="middle" font-size="10.5" font-weight="700" fill="#334155">A1</text>
+                      <text x="76" y="4" text-anchor="start" font-size="10.5" font-weight="700" fill="#065F46">A2A</text>
+                      <text x="0" y="79" text-anchor="middle" font-size="10.5" font-weight="700" fill="#334155">A2B</text>
+                      <text x="-76" y="4" text-anchor="end" font-size="10.5" font-weight="700" fill="#334155">A3</text>
+                    </g>
+                    <line x1="320" y1="16" x2="320" y2="194" stroke="#E2E8F0" stroke-width="1.2" stroke-dasharray="4 4"/>
+                    <!-- Right: Promiscuous Profile -->
+                    <g transform="translate(485,105)">
+                      <text x="0" y="-88" text-anchor="middle" font-size="12.5" font-weight="700" fill="#9F1239">Promiscuous Profile (Pan-Binding Risk)</text>
+                      <polygon points="0,-60 60,0 0,60 -60,0" fill="none" stroke="#CBD5E1" stroke-width="1"/>
+                      <polygon points="0,-35 35,0 0,35 -35,0" fill="none" stroke="#E2E8F0" stroke-width="1"/>
+                      <line x1="0" y1="-65" x2="0" y2="65" stroke="#CBD5E1" stroke-width="1"/>
+                      <line x1="-65" y1="0" x2="65" y2="0" stroke="#CBD5E1" stroke-width="1"/>
+                      <polygon points="0,-48 50,0 0,44 -46,0" fill="rgba(225,29,72,0.18)" stroke="#E11D48" stroke-width="2.2"/>
+                      <text x="0" y="-70" text-anchor="middle" font-size="10.5" font-weight="700" fill="#334155">A1</text>
+                      <text x="76" y="4" text-anchor="start" font-size="10.5" font-weight="700" fill="#334155">A2A</text>
+                      <text x="0" y="79" text-anchor="middle" font-size="10.5" font-weight="700" fill="#334155">A2B</text>
+                      <text x="-76" y="4" text-anchor="end" font-size="10.5" font-weight="700" fill="#334155">A3</text>
+                    </g>
+                  </svg>
+                </div>
+                <div class="guide-callout"><strong>How to Act:</strong> Because A1/A3 (Gi/o) and A2A/A2B (Gs) drive opposing cAMP signals in heart, brain, and immune tissue, avoid broad pan-active scaffolds unless dual-target pharmacology (e.g., dual A2A/A2B blockade in oncology) is your explicit therapeutic objective.</div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        elif active_sec == "Confidence (AD & MAPIE) & SHAP":
+            st.markdown(
+                """
+                <h3 class="guide-pane-h3">Applicability Domain, Conformal Bounds &amp; Explainability</h3>
+                <p class="guide-prose">QSAR models interpolate reliably inside known medicinal chemistry neighborhoods but degrade sharply on unfamiliar ring skeletons. Two independent reliability layers guard every prediction against blind extrapolation.</p>
+
+                <table class="guide-table">
+                  <thead>
+                    <tr>
+                      <th>Reliability Regime</th>
+                      <th>Observed Signal in App</th>
+                      <th>Recommended Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><span class="triage-pill triage-go">High Confidence</span></td>
+                      <td><code>Inside AD</code> badge + narrow 90% MAPIE interval (<code>&lt; 1.0 log unit</code> width)</td>
+                      <td>Well-sampled SAR neighborhood; safe to prioritize for synthesis or primary screening.</td>
+                    </tr>
+                    <tr>
+                      <td><span class="triage-pill triage-drop">Novelty Warning</span></td>
+                      <td><code>Outside AD</code> pill or wide 90% MAPIE interval (<code>&gt; 1.5 log units</code> width)</td>
+                      <td>Out-of-distribution scaffold hop; treat predicted <code>pKi</code> strictly as a directional hypothesis.</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <h4 class="guide-pane-h4">Interpreting TreeSHAP &amp; Nearest Analogs</h4>
+                <p class="guide-prose"><strong>TreeSHAP</strong> measures how specific substructural fingerprints and physicochemical descriptors shift the prediction <em>up</em> (positive driver) or <em>down</em> (negative driver) relative to the dataset baseline. It is an additive statistical attribution tool rather than a physics-based binding free-energy calculation.</p>
+                <div class="guide-callout"><strong>How to Act:</strong> Whenever a candidate triggers <code>Outside AD</code> or a wide MAPIE interval, open the <strong>Nearest Experimental Analogs</strong> panel in the <em>AI Explainability &amp; Provenance</em> tab and verify whether its closest Tanimoto neighbors in ChEMBL/GPCRdb actually carry the predicted potency before ordering assays.</div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        elif active_sec == "3D Conformers & Receptor PDBs":
+            st.markdown(
+                """
+                <h3 class="guide-pane-h3">3D Ligand Conformers &amp; GPCRdb Receptor Catalog</h3>
+                <table class="guide-table">
+                  <thead>
+                    <tr>
+                      <th>Structural Asset</th>
+                      <th>Generation &amp; Preparation Method</th>
+                      <th>What It Shows (and Scope Limits)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>Ligand 3D Conformers</strong><br><span class="muted-note">Exportable <code>.sdf</code> / <code>.pdb</code></span></td>
+                      <td>RDKit ETKDGv3 distance-geometry embedding followed by <strong>MMFF94</strong> force-field minimization</td>
+                      <td>Represents an <em>isolated low-energy ligand conformation</em> (useful for 3D shape, sterics, and intramolecular H-bonds). <strong>Not automatically docked</strong> into the receptor pocket.</td>
+                    </tr>
+                    <tr>
+                      <td><strong>12 GPCRdb Receptor PDBs</strong><br><span class="muted-note">Bundled local offline catalog</span></td>
+                      <td>Curated active (agonist/G-protein-coupled) and inactive (antagonist-bound) structures across A1, A2A, A2B, and A3; waters/salts stripped with standardized chains</td>
+                      <td>Ready for direct download and immediate setup in external docking engines such as AutoDock Vina, Glide, or GNINA.</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div class="guide-callout warn"><strong>State Selection Tip:</strong> Always match the receptor conformational state to your desired pharmacology: dock agonists into <strong>Active</strong> structures (e.g., <code>6D9H</code> A1, <code>6GDG</code> A2A, <code>8HDO</code> A2B, <code>8X16</code> A3) and antagonists or inverse agonists into <strong>Inactive</strong> structures (e.g., <code>5N2S</code>/<code>5UEN</code> A1, <code>4EIY</code>/<code>5IU4</code> A2A, <code>9EHS</code> A3).</div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        elif active_sec == "ADMET & Off-Target Safety":
+            st.markdown(
+                """
+                <h3 class="guide-pane-h3">Safety Liabilities &amp; Physicochemical Filtering</h3>
+                <table class="guide-table">
+                  <thead>
+                    <tr>
+                      <th>Checkpoint</th>
+                      <th>Rule / Threshold</th>
+                      <th>Context-Dependent Interpretation</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>Pfizer CNS-MPO</strong><br><span class="muted-note">(0 - 6 desirability scale)</span></td>
+                      <td><code>&ge; 4.0</code> favors CNS entry<br><code>&lt; 3.0</code> low BBB penetration</td>
+                      <td>Target <code>&ge; 4.0</code> for CNS programs (e.g., A2A antagonists in Parkinson's disease). Scores <code>&lt; 3.0</code> are acceptable and often preferred for <em>peripherally restricted</em> oncology or inflammation leads.</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Lipinski &amp; Veber</strong></td>
+                      <td><code>MW &le; 500</code>, <code>cLogP &le; 5</code>, <code>HBD &le; 5</code>, <code>HBA &le; 10</code>, <code>TPSA &le; 140 A&sup2;</code>, <code>RotBonds &le; 10</code></td>
+                      <td>Standard oral absorption and permeability gates flagging excessive size, polarity, or conformational flexibility early.</td>
+                    </tr>
+                    <tr>
+                      <td><strong>PAINS Alerts</strong></td>
+                      <td>RDKit PAINS A/B/C substructure screen</td>
+                      <td>Flags reactive or assay-interfering motifs (rhodanines, quinones, catechols) prone to false biochemical hits.</td>
+                    </tr>
+                    <tr>
+                      <td><strong>A1 Cardiac Flag</strong></td>
+                      <td><code>A1 pKi &ge; 6.5</code> (moderate alert at <code>&ge; 6.0</code>; high at <code>&ge; 7.5</code>)</td>
+                      <td>Warns of bradycardia, AV nodal block, or negative inotropy. Expected if A1 is your primary target, but a critical off-target liability for selective A2A/A2B/A3 programs.</td>
+                    </tr>
+                    <tr>
+                      <td><strong>A3 Mast-Cell Flag</strong></td>
+                      <td><code>A3 pKi &ge; 6.5</code></td>
+                      <td>Warns of potential mast-cell degranulation and histamine release (species-dependent hypersensitivity risk).</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div class="guide-callout"><strong>How to Act:</strong> Evaluate flags relative to tissue localization: reject non-selective A1 potency in peripheral A2A/A2B series, and screen out PAINS alerts prior to compound purchase.</div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        elif active_sec == "Batch Specs & Model Card":
+            st.markdown(
+                """
+                <h3 class="guide-pane-h3">Batch Virtual Screening Specifications</h3>
+                <ul class="guide-prose" style="padding-left:18px; margin-bottom:10px;">
+                  <li><strong>Supported Formats:</strong> <code>.csv</code>, <code>.smi</code> (plus <code>.tsv</code> / <code>.txt</code>), up to <strong>250 compounds</strong> per run.</li>
+                  <li><strong>CSV Columns:</strong> Include a <code>SMILES</code> column (case-insensitive; common aliases and headerless files are also auto-detected via RDKit) and an optional <code>ID</code> or <code>Name</code> column.</li>
+                  <li><strong>Preprocessing:</strong> Counterions and salts are stripped automatically (retaining the largest organic fragment), SMILES are canonicalized, and invalid rows are flagged inline without halting the batch.</li>
+                </ul>
+                """,
+                unsafe_allow_html=True,
+            )
+            st.markdown('<div class="model-card-k">Sample CSV Snippet (Copyable)</div>', unsafe_allow_html=True)
+            st.code(
+                "ID,SMILES\n"
+                "ZM241385,Nc1nc(NCCc2ccc(O)cc2)nc2nc(-c3ccco3)nn12\n"
+                "Istradefylline,CCn1c(=O)c2c(nc(\\C=C\\c3ccc(OC)c(OC)c3)n2C)n(CC)c1=O\n"
+                "Caffeine,Cn1cnc2c1c(=O)n(C)c(=O)n2C\n",
+                language="csv",
+            )
+            st.markdown(
+                """
+                <h4 class="guide-pane-h4">Model &amp; Data Provenance Card</h4>
+                <div class="model-card-grid">
+                  <div class="model-card-item">
+                    <div class="model-card-k">Training Corpus</div>
+                    <div class="model-card-v">Curated ChEMBL &amp; GPCRdb human equilibrium binding assays (<code>Ki</code> / <code>Kd</code> converted to <code>pKi</code>; zero synthetic decoys)</div>
+                  </div>
+                  <div class="model-card-item">
+                    <div class="model-card-k">Algorithms &amp; Uncertainty</div>
+                    <div class="model-card-v">Per-subtype GBDT ensembles (XGBoost, LightGBM, Random Forest) + 5-fold MAPIE Jackknife+ Conformal Prediction + TreeSHAP</div>
+                  </div>
+                  <div class="model-card-item">
+                    <div class="model-card-k">Validation Strategy</div>
+                    <div class="model-card-v">Zero-overlap Bemis-Murcko scaffold-split evaluation preventing congeneric analog leakage across splits</div>
+                  </div>
+                  <div class="model-card-item">
+                    <div class="model-card-k">Research Use Disclaimer</div>
+                    <div class="model-card-v">Predictions support medicinal chemistry triage and hypothesis prioritization; experimental binding/functional validation is required</div>
+                  </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
 
 hdr_c1, hdr_c2 = st.columns([4.5, 1.1])
@@ -1713,7 +2235,7 @@ with ws_single:
                         <div class="kv-row"><span class="kv-key">A3 Mast-Cell Degranulation</span><span class="kv-val"><span class="badge {_badge_class(safety.get('a3_mast_cell_risk'))}">{_esc(safety.get("a3_mast_cell_risk", "N/A"))}</span></span></div>
                         <div class="kv-row"><span class="kv-key">PDE1-10 Off-Target Alert</span><span class="kv-val"><span class="badge {_badge_class(safety.get('pde_cross_reactivity'))}">{_esc(safety.get("pde_cross_reactivity", "N/A"))}</span></span></div>
                       </div>
-                      <p class="muted-note" style="margin-top:10px;">Thresholds: High Risk &ge; 7.5 pKi, Moderate Risk &ge; 6.0 pKi; PDE alerts screened via xanthine/purine SMARTS.</p>
+                      <p class="muted-note" style="margin-top:10px;">Note: A1 AV-block and rodent A3 mast-cell alerts apply to agonists; binding pKi alone does not determine functional efficacy. Thresholds: High &ge; 7.5 pKi (&le; 32 nM), Moderate 6.0&ndash;7.5 pKi (32 nM&ndash;1 &mu;M); PDE alerts screen xanthine/purine SMARTS only.</p>
                     </div>
                     """,
                     unsafe_allow_html=True,
@@ -1734,8 +2256,8 @@ with ws_single:
                     f"""
                     <div class="sci-card">
                       <div class="sci-card-header">
-                        <h2 class="sci-card-title">Pfizer CNS-MPO (0-6) &amp; Clark Empirical LogBB</h2>
-                        <span class="badge {mpo_cls}">CNS-MPO: {_fmt_num(mpo_score, 2)} / 6.0</span>
+                        <h2 class="sci-card-title">CNS-MPO-like (0-6, RDKit/SMARTS) &amp; Clark Empirical LogBB</h2>
+                        <span class="badge {mpo_cls}">CNS-MPO-like: {_fmt_num(mpo_score, 2)} / 6.0</span>
                       </div>
                       <div class="kv-list">
                         <div class="kv-row"><span class="kv-key">CNS Distribution Class</span><span class="kv-val">{_esc(cns.get("cns_class", "N/A"))}</span></div>

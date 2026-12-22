@@ -193,11 +193,9 @@ def _all_descriptors(smiles: str) -> np.ndarray:
 
 
 def _featurize_unique_smiles(unique_smiles: list[str]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    from joblib import Parallel, delayed
-
-    Xfp = np.vstack(Parallel(n_jobs=-1)(delayed(_morgan_bits)(s) for s in unique_smiles))
-    Xmaccs = np.vstack(Parallel(n_jobs=-1)(delayed(_maccs_bits)(s) for s in unique_smiles))
-    Xdesc = np.vstack(Parallel(n_jobs=-1)(delayed(_all_descriptors)(s) for s in unique_smiles))
+    Xfp = np.vstack([_morgan_bits(s) for s in unique_smiles])
+    Xmaccs = np.vstack([_maccs_bits(s) for s in unique_smiles])
+    Xdesc = np.vstack([_all_descriptors(s) for s in unique_smiles])
     return Xfp, Xmaccs, Xdesc
 
 

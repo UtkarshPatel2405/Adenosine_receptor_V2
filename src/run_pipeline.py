@@ -1,6 +1,7 @@
 """End-to-end training, evaluation, TreeSHAP, and Y-randomization orchestration pipeline."""
 import argparse
 import logging
+import os
 import subprocess
 import sys
 import time
@@ -15,7 +16,9 @@ def run_step(cmd: list[str], description: str, allow_failure: bool = False) -> i
     """Run a pipeline step as a subprocess."""
     logger.info("STEP: %s | CMD: python %s", description, " ".join(cmd))
     start = time.time()
-    result = subprocess.run([sys.executable] + cmd, capture_output=False, text=True)
+    env = dict(os.environ)
+    env["ADENOSINE_RUN_ID"] = RUN_ID
+    result = subprocess.run([sys.executable] + cmd, capture_output=False, text=True, env=env)
     elapsed = time.time() - start
 
     if result.returncode != 0:

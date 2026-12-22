@@ -25,29 +25,29 @@ def evaluate_safety_profile(
     p_a3 = float(predictions.get("A3", 0.0) or 0.0)
 
     if p_a1 >= 7.5:
-        a1_risk = "HIGH (Sub-nanomolar A1 Potency - AV Block Liability)"
+        a1_risk = "HIGH (Nanomolar A1 Affinity <= 32 nM - Agonist AV-Block Alert)"
     elif p_a1 >= 6.0:
-        a1_risk = "MODERATE (Micromolar A1 Activity - Monitor Heart Rate)"
+        a1_risk = "MODERATE (Sub-micromolar A1 Affinity, 32 nM - 1 uM - Agonist Bradycardia Alert)"
     else:
-        a1_risk = "LOW (A1 pChEMBL < 6.0 - Minimal Cardiac AV Risk)"
+        a1_risk = "LOW (A1 pKi < 6.0 - Low Off-Target A1 Affinity)"
 
     if p_a3 >= 7.5:
-        a3_risk = "HIGH (Potent A3 Agonism - Mast Cell Degranulation Risk)"
+        a3_risk = "HIGH (Nanomolar A3 Affinity <= 32 nM - Rodent Agonist Mast-Cell Alert)"
     elif p_a3 >= 6.0:
-        a3_risk = "MODERATE (Sub-micromolar A3 Activity)"
+        a3_risk = "MODERATE (Sub-micromolar A3 Affinity, 32 nM - 1 uM - Agonist Mast-Cell Alert)"
     else:
-        a3_risk = "LOW (Minimal A3 Mast Cell Liability)"
+        a3_risk = "LOW (A3 pKi < 6.0 - Low Off-Target A3 Affinity)"
 
     mol = Chem.MolFromSmiles(smiles)
     has_xanthine = bool(mol and mol.HasSubstructMatch(_XANTHINE_CORE))
     has_purine_like = bool(mol and mol.HasSubstructMatch(_PURINE_LIKE))
 
     if has_xanthine:
-        pde_risk = "HIGH (Xanthine Core Scaffold - Known PDE1-10 Cross-Inhibition)"
+        pde_risk = "HIGH (Xanthine Core Motif - Screen PDE1-10 Off-Targets)"
     elif has_purine_like:
-        pde_risk = "MODERATE (Purine-like Heterocycle - Weak PDE Affinity Possible)"
+        pde_risk = "MODERATE (Purine-like Motif - Optional PDE Counter-Screen)"
     else:
-        pde_risk = "LOW (Non-xanthine Chemotype - Selective against PDEs)"
+        pde_risk = "LOW (No Xanthine Motif Detected - PDE Activity Unassayed)"
 
     risk_count = sum(1 for r in (a1_risk, a3_risk, pde_risk) if "HIGH" in r)
     if risk_count == 0:

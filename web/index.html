@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,6 +11,7 @@
   <script defer src="https://3Dmol.org/build/3Dmol-min.js"></script>
   <script defer src="/static/app.js"></script>
 </head>
+
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
 
@@ -24,13 +26,16 @@
       </div>
 
       <nav class="workspace-nav" role="tablist" aria-label="Primary Workspaces">
-        <button type="button" class="ws-tab active" role="tab" aria-selected="true" aria-controls="ws-single" id="tab-btn-single" data-workspace="single">
+        <button type="button" class="ws-tab active" role="tab" aria-selected="true" aria-controls="ws-single"
+          id="tab-btn-single" data-workspace="single">
           Single Molecule Profiler
         </button>
-        <button type="button" class="ws-tab" role="tab" aria-selected="false" aria-controls="ws-batch" id="tab-btn-batch" data-workspace="batch">
+        <button type="button" class="ws-tab" role="tab" aria-selected="false" aria-controls="ws-batch"
+          id="tab-btn-batch" data-workspace="batch">
           Batch Virtual Screening
         </button>
-        <button type="button" class="ws-tab" role="tab" aria-selected="false" aria-controls="ws-benchmarks" id="tab-btn-benchmarks" data-workspace="benchmarks">
+        <button type="button" class="ws-tab" role="tab" aria-selected="false" aria-controls="ws-benchmarks"
+          id="tab-btn-benchmarks" data-workspace="benchmarks">
           Model Benchmarks
         </button>
       </nav>
@@ -52,32 +57,50 @@
     <div class="two-col-grid mt-sm">
       <div class="card" style="margin-bottom:0; background: var(--surface-deep);">
         <div class="card-header">
-          <h2 class="card-title" style="color: var(--accent);">For Everyone (Students, Clinicians &amp; Non-Specialists)</h2>
+          <h2 class="card-title" style="color: var(--accent);">For Everyone (Students, Clinicians &amp; Non-Specialists)
+          </h2>
         </div>
         <p class="muted-note" style="font-size:14px; line-height:1.6;">
           <strong>What is this app?</strong> Human cells carry four tiny molecular "locks" on their surface called
-          <strong>Adenosine Receptors (A1, A2A, A2B, and A3)</strong>. Everyday molecules like <em>caffeine</em> keep you alert by blocking
-          these locks, while specialized medicines unlock or block them to treat heart rhythm disorders, Parkinson's disease, asthma, inflammation, and cancer.
+          <strong>Adenosine Receptors (A1, A2A, A2B, and A3)</strong>. Everyday molecules like <em>caffeine</em> keep
+          you alert by blocking
+          these locks, while specialized medicines unlock or block them to treat heart rhythm disorders, Parkinson's
+          disease, asthma, inflammation, and cancer.
         </p>
         <ul class="guide-list">
-          <li><strong>Test a molecule before lab experiments:</strong> Paste a chemical text code (a <em>SMILES string</em>) or pick a known drug from the dropdown, then click <strong>Profile Molecule</strong>.</li>
-          <li><strong>How tightly does it bind?</strong> Higher <strong>pKi scores</strong> mean stronger binding: <strong>6.0+</strong> is active (micromolar), <strong>7.0+</strong> is strong (100 nM), and <strong>8.0 - 9.0+</strong> is very potent (nanomolar drug range).</li>
-          <li><strong>Does it hit only the right lock?</strong> The <em>Potency &amp; Selectivity</em> tab shows whether a molecule prefers one receptor (selective, fewer side effects) or hits all four at once.</li>
-          <li><strong>Is it safe and brain-penetrant?</strong> The <em>ADMET &amp; Safety</em> tab checks whether the molecule can cross into the brain and flags potential heart rate (A1) or mast-cell (A3) risks.</li>
+          <li><strong>Test a molecule before lab experiments:</strong> Paste a chemical text code (a <em>SMILES
+              string</em>) or pick a known drug from the dropdown, then click <strong>Profile Molecule</strong>.</li>
+          <li><strong>How tightly does it bind?</strong> Higher <strong>pKi scores</strong> mean stronger binding:
+            <strong>6.0+</strong> is active (micromolar), <strong>7.0+</strong> is strong (100 nM), and <strong>8.0 -
+              9.0+</strong> is very potent (nanomolar drug range).</li>
+          <li><strong>Does it hit only the right lock?</strong> The <em>Potency &amp; Selectivity</em> tab shows whether
+            a molecule prefers one receptor (selective, fewer side effects) or hits all four at once.</li>
+          <li><strong>Is it safe and brain-penetrant?</strong> The <em>ADMET &amp; Safety</em> tab checks whether the
+            molecule can cross into the brain and flags potential heart rate (A1) or mast-cell (A3) risks.</li>
         </ul>
       </div>
       <div class="card" style="margin-bottom:0; background: var(--surface-deep);">
         <div class="card-header">
-          <h2 class="card-title" style="color: var(--green);">For Medicinal Chemists, Pharmacologists &amp; CADD Scientists</h2>
+          <h2 class="card-title" style="color: var(--green);">For Medicinal Chemists, Pharmacologists &amp; CADD
+            Scientists</h2>
         </div>
         <p class="muted-note" style="font-size:14px; line-height:1.6;">
-          <strong>How is it calibrated?</strong> Two strictly separated, leak-free multi-target QSAR suites trained on curated human ChEMBL &amp; GPCRdb bioactivities using 80/20 Bemis-Murcko scaffold splitting and 4 independent per-subtype scalers:
+          <strong>How is it calibrated?</strong> Two strictly separated, leak-free multi-target QSAR suites trained on
+          curated human ChEMBL &amp; GPCRdb bioactivities using 80/20 Bemis-Murcko scaffold splitting and 4 independent
+          per-subtype scalers:
         </p>
         <ul class="guide-list">
-          <li><strong>Dual Assay Separation:</strong> <em>Model 1</em> predicts pure thermodynamic equilibrium affinity (<code>pKi / pKd</code>, 16,355 human pairs); <em>Model 2</em> independently predicts functional/displacement potency (<code>pIC50 / pEC50</code>).</li>
-          <li><strong>Uncertainty &amp; OECD Applicability Domain:</strong> Validation-weighted consensus of XGBoost, LightGBM, and Random Forest wrapped in 5-fold MAPIE Jackknife+ conformal intervals (90% nominal coverage) with Morgan ECFP4 Tanimoto domain gating.</li>
-          <li><strong>Interpretability &amp; Structure-Based CADD:</strong> Inspect local TreeSHAP substituent drivers, top-5 nearest experimental training analogs, 3D MMFF94 ligand conformers (<code>.sdf/.pdb</code>), and 12 prepared local active/inactive GPCRdb receptor structures (<code>.pdb</code>).</li>
-          <li><strong>Virtual Screening:</strong> Upload up to 250 compounds in <em>Batch Virtual Screening</em> (CSV/TSV/SMI, with or without headers) to rank hits by potency, selectivity, and Pfizer CNS-MPO.</li>
+          <li><strong>Dual Assay Separation:</strong> <em>Model 1</em> predicts pure thermodynamic equilibrium affinity
+            (<code>pKi / pKd</code>, 16,355 human pairs); <em>Model 2</em> independently predicts
+            functional/displacement potency (<code>pIC50 / pEC50</code>).</li>
+          <li><strong>Uncertainty &amp; OECD Applicability Domain:</strong> Validation-weighted consensus of XGBoost,
+            LightGBM, and Random Forest wrapped in 5-fold MAPIE Jackknife+ conformal intervals (90% nominal coverage)
+            with Morgan ECFP4 Tanimoto domain gating.</li>
+          <li><strong>Interpretability &amp; Structure-Based CADD:</strong> Inspect local TreeSHAP substituent drivers,
+            top-5 nearest experimental training analogs, 3D MMFF94 ligand conformers (<code>.sdf/.pdb</code>), and 12
+            prepared local active/inactive GPCRdb receptor structures (<code>.pdb</code>).</li>
+          <li><strong>Virtual Screening:</strong> Upload up to 250 compounds in <em>Batch Virtual Screening</em>
+            (CSV/TSV/SMI, with or without headers) to rank hits by potency, selectivity, and Pfizer CNS-MPO.</li>
         </ul>
       </div>
     </div>
@@ -96,15 +119,9 @@
 
           <div class="field-group field-smiles">
             <label for="smiles-input" class="field-label">Canonical or Isomeric SMILES</label>
-            <input
-              type="text"
-              id="smiles-input"
-              class="input-control mono"
-              placeholder="Enter SMILES string and click Profile Molecule..."
-              autocomplete="off"
-              spellcheck="false"
-              required
-            >
+            <input type="text" id="smiles-input" class="input-control mono"
+              placeholder="Enter SMILES string and click Profile Molecule..." autocomplete="off" spellcheck="false"
+              required>
           </div>
 
           <div class="field-group field-action">
@@ -121,10 +138,14 @@
 
       <div id="single-results-shell" class="results-shell hidden">
         <div class="subtab-nav" role="tablist" aria-label="Molecule Analysis Clusters">
-          <button type="button" class="subtab-btn active" role="tab" aria-selected="true" data-subtab="overview">Potency &amp; Selectivity</button>
-          <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-subtab="structure">3D Structures (Ligand &amp; GPCRdb)</button>
-          <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-subtab="efficacy">ADMET, Efficacy &amp; Safety</button>
-          <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-subtab="shap">Explainability &amp; Provenance</button>
+          <button type="button" class="subtab-btn active" role="tab" aria-selected="true" data-subtab="overview">Potency
+            &amp; Selectivity</button>
+          <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-subtab="structure">3D
+            Structures (Ligand &amp; GPCRdb)</button>
+          <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-subtab="efficacy">ADMET,
+            Efficacy &amp; Safety</button>
+          <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-subtab="shap">Explainability
+            &amp; Provenance</button>
         </div>
 
         <div id="subtab-overview" class="subtab-panel active" role="tabpanel">
@@ -142,7 +163,8 @@
             <div class="card">
               <div class="card-header">
                 <h2 class="card-title">Canonical Identity &amp; Export</h2>
-                <button type="button" id="btn-export-json" class="btn btn-secondary btn-sm">Download JSON Report</button>
+                <button type="button" id="btn-export-json" class="btn btn-secondary btn-sm">Download JSON
+                  Report</button>
               </div>
               <div id="identity-card-body" class="card-body"></div>
             </div>
@@ -151,7 +173,8 @@
           <div class="card">
             <div class="card-header">
               <h2 class="card-title">Model 1: Equilibrium Binding Affinity (pKi / pKd)</h2>
-              <span class="muted-note">Trained strictly on Human Ki &amp; Kd (Validation-Weighted Consensus + 90% MAPIE Intervals)</span>
+              <span class="muted-note">Trained strictly on Human Ki &amp; Kd (Validation-Weighted Consensus + 90% MAPIE
+                Intervals)</span>
             </div>
             <div class="table-wrap">
               <table class="data-table" id="model-comparison-table">
@@ -172,7 +195,8 @@
           <div class="card">
             <div class="card-header">
               <h2 class="card-title">Model 2 (Use Case A): Functional &amp; Displacement Potency (pIC50 / pEC50)</h2>
-              <span class="muted-note">Trained on Human IC50 &amp; EC50 assays (Validation-Weighted Consensus + 90% MAPIE Intervals)</span>
+              <span class="muted-note">Trained on Human IC50 &amp; EC50 assays (Validation-Weighted Consensus + 90%
+                MAPIE Intervals)</span>
             </div>
             <div class="table-wrap">
               <table class="data-table" id="functional-comparison-table">
@@ -265,7 +289,8 @@
               </div>
               <div class="viewer-3d-shell">
                 <div id="mol-3d-viewer" class="viewer-3d-canvas"></div>
-                <div id="mol-3d-status" class="viewer-overlay">Click "Generate 3D" or wait for ETKDGv3/MMFF94 conformer...</div>
+                <div id="mol-3d-status" class="viewer-overlay">Click "Generate 3D" or wait for ETKDGv3/MMFF94
+                  conformer...</div>
               </div>
               <div class="btn-row mt-sm">
                 <button type="button" class="btn btn-ghost btn-sm" data-3d-style="stick">Stick</button>
@@ -275,7 +300,8 @@
             </div>
           </div>
 
-          <div class="section-divider"><span>GPCRdb Experimental &amp; AlphaFold Receptor Structures (Local Library)</span></div>
+          <div class="section-divider"><span>GPCRdb Experimental &amp; AlphaFold Receptor Structures (Local
+              Library)</span></div>
 
           <div class="card inline-toolbar">
             <div class="toolbar-left">
@@ -294,7 +320,8 @@
             </div>
             <div class="btn-row">
               <span class="muted-note" id="gpcr-pdb-meta">Prepared local PDB coordinates (offline-ready)</span>
-              <a id="btn-dl-active-gpcr-pdb" class="btn btn-secondary btn-sm" href="/api/structures/6GDG" download>Download Local PDB</a>
+              <a id="btn-dl-active-gpcr-pdb" class="btn btn-secondary btn-sm" href="/api/structures/6GDG"
+                download>Download Local PDB</a>
             </div>
           </div>
 
@@ -321,7 +348,8 @@
           <div class="card">
             <div class="card-header">
               <h2 class="card-title">Prepared Local GPCRdb &amp; RCSB Receptor Structure Catalog</h2>
-              <span class="muted-note">12 curated PDB structures stored locally in data/structures/ for offline viewing &amp; download</span>
+              <span class="muted-note">12 curated PDB structures stored locally in data/structures/ for offline viewing
+                &amp; download</span>
             </div>
             <div class="table-wrap">
               <table class="data-table" id="gpcr-catalog-table">
@@ -346,8 +374,10 @@
         <div id="subtab-efficacy" class="subtab-panel" role="tabpanel">
           <div class="caveat-banner">
             <strong>Scientific Scope Notice:</strong> Functional efficacy and orthosteric pocket flags below are
-            <strong>2D SMARTS Pharmacophore Heuristics</strong> (deterministic substructure rules, not ML probabilities).
-            Agonism vs antagonism, G-protein coupling bias, and binding pose require experimental cAMP/GTPgS functional assays.
+            <strong>2D SMARTS Pharmacophore Heuristics</strong> (deterministic substructure rules, not ML
+            probabilities).
+            Agonism vs antagonism, G-protein coupling bias, and binding pose require experimental cAMP/GTPgS functional
+            assays.
           </div>
 
           <div class="two-col-grid">
@@ -371,7 +401,7 @@
           <div class="two-col-grid">
             <div class="card">
               <div class="card-header">
-                <h2 class="card-title">Pfizer CNS-MPO (0-6) &amp; Clark Empirical LogBB</h2>
+                <h2 class="card-title">CNS-MPO-like (0-6, RDKit/SMARTS) &amp; Clark Empirical LogBB</h2>
                 <span class="badge" id="cns-mpo-badge">--</span>
               </div>
               <div id="cns-admet-body" class="card-body"></div>
@@ -398,7 +428,8 @@
                 <option value="A3">Human A3</option>
               </select>
             </div>
-            <span class="muted-note" id="shap-status-note">Select a subtype to inspect nearest training analogs and local TreeSHAP drivers.</span>
+            <span class="muted-note" id="shap-status-note">Select a subtype to inspect nearest training analogs and
+              local TreeSHAP drivers.</span>
           </div>
 
           <div class="card">
@@ -443,7 +474,8 @@
           <div class="card">
             <div class="card-header">
               <h2 class="card-title">SHA-256 Artifact Checksums</h2>
-              <span class="muted-note">Verified on-disk integrity digests for processed data and production models</span>
+              <span class="muted-note">Verified on-disk integrity digests for processed data and production
+                models</span>
             </div>
             <div class="table-wrap">
               <table class="data-table" id="provenance-hashes-table">
@@ -467,7 +499,8 @@
         <div class="card-header">
           <h2 class="card-title">Batch Virtual Screening (Up to 250 SMILES)</h2>
           <div class="btn-row">
-            <button type="button" id="btn-load-sample-batch" class="btn btn-secondary btn-sm">Load 12 Reference Ligands</button>
+            <button type="button" id="btn-load-sample-batch" class="btn btn-secondary btn-sm">Load 12 Reference
+              Ligands</button>
             <label for="batch-file-input" class="btn btn-secondary btn-sm file-btn">Upload CSV / TXT / SMI</label>
             <input type="file" id="batch-file-input" accept=".csv,.tsv,.txt,.smi" class="sr-only">
           </div>
@@ -475,14 +508,10 @@
 
         <div class="batch-controls">
           <div class="field-group">
-            <label for="batch-smiles-textarea" class="field-label">SMILES List (CSV auto-detects 'SMILES', 'canonical_smiles', 'smi', or any valid SMILES column, including headerless files)</label>
-            <textarea
-              id="batch-smiles-textarea"
-              class="textarea-control mono"
-              rows="7"
-              placeholder="Paste up to 250 SMILES strings, one per line..."
-              spellcheck="false"
-            ></textarea>
+            <label for="batch-smiles-textarea" class="field-label">SMILES List (CSV auto-detects 'SMILES',
+              'canonical_smiles', 'smi', or any valid SMILES column, including headerless files)</label>
+            <textarea id="batch-smiles-textarea" class="textarea-control mono" rows="7"
+              placeholder="Paste up to 250 SMILES strings, one per line..." spellcheck="false"></textarea>
           </div>
 
           <div class="batch-action-row">
@@ -685,7 +714,8 @@
         <div class="card">
           <div class="card-header">
             <h2 class="card-title">Verified Artifact Downloads</h2>
-            <span class="muted-note">Direct download of curated datasets, evaluation metrics, and holdout predictions</span>
+            <span class="muted-note">Direct download of curated datasets, evaluation metrics, and holdout
+              predictions</span>
           </div>
           <div class="download-grid" id="artifact-download-grid">
             <a class="dl-chip" href="/api/download/A1_pki.csv" download>A1_pki.csv</a>
@@ -704,8 +734,10 @@
   </main>
 
   <footer class="app-footer">
-    <span>Adenosine Receptor Profiler &middot; <span id="app-version-tag" class="mono">v2.0.0</span> &middot; Conformal Multi-Target pKi Platform (Human A1, A2A, A2B, A3)</span>
+    <span>Adenosine Receptor Profiler &middot; <span id="app-version-tag" class="mono">v2.0.0</span> &middot; Conformal
+      Multi-Target pKi Platform (Human A1, A2A, A2B, A3)</span>
     <span>Research use only. Experimental assay confirmation required for pharmacological claims.</span>
   </footer>
 </body>
+
 </html>

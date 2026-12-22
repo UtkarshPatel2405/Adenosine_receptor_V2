@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
 from sklearn.dummy import DummyRegressor
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score, roc_auc_score
 
 from src.config import (
     LOG_LEVEL,
@@ -104,13 +104,11 @@ def _calibration_quartiles(
 
 
 def _transform_df(df: pd.DataFrame, pipeline) -> np.ndarray:
-    from joblib import Parallel, delayed
-
     smiles = df["canonical_smiles"].tolist()
     unique_smiles = list(dict.fromkeys(smiles))
-    u_fp = np.vstack(Parallel(n_jobs=-1)(delayed(_morgan_bits)(s) for s in unique_smiles))
-    u_maccs = np.vstack(Parallel(n_jobs=-1)(delayed(_maccs_bits)(s) for s in unique_smiles))
-    u_desc = np.vstack(Parallel(n_jobs=-1)(delayed(_all_descriptors)(s) for s in unique_smiles))
+    u_fp = np.vstack([_morgan_bits(s) for s in unique_smiles])
+    u_maccs = np.vstack([_maccs_bits(s) for s in unique_smiles])
+    u_desc = np.vstack([_all_descriptors(s) for s in unique_smiles])
 
     idx_map = {s: i for i, s in enumerate(unique_smiles)}
     rows_idx = [idx_map[s] for s in smiles]
@@ -305,15 +303,21 @@ def evaluate(
         else:
             preds = np.mean(np.vstack([arr for _, arr in avail_named]), axis=0)
 
-        conformal_stds = [arr for arr in (std_xgb, std_lgb) if arr is not None]
-        conformal_lows = [arr for arr in (low_xgb, low_lgb) if arr is not None]
-        conformal_highs = [arr for arr in (high_xgb, high_lgb) if arr is not None]
-        if conformal_lows:
-            stds = np.mean(np.vstack(conformal_stds), axis=0)
-            lowers = np.mean(np.vstack(conformal_lows), axis=0)
-            uppers = np.mean(np.vstack(conformal_highs), axis=0)
+        named_ivs = [
+            ("XGBoost", std_xgb, low_xgb, high_xgb),
+            ("LightGBM", std_lgb, low_lgb, high_lgb),
+            ("RandomForest", std_rf, low_rf, high_rf),
+        ]
+        avail_ivs = [item for item in named_ivs if item[2] is not None]
+        iv_w_sum = sum(float(w_st.get(name, 0.0)) for name, _, _, _ in avail_ivs)
+        if iv_w_sum > 0:
+            stds = sum(float(w_st.get(name, 0.0)) * s_arr for name, s_arr, _, _ in avail_ivs) / iv_w_sum
+            lowers = sum(float(w_st.get(name, 0.0)) * l_arr for name, _, l_arr, _ in avail_ivs) / iv_w_sum
+            uppers = sum(float(w_st.get(name, 0.0)) * h_arr for name, _, _, h_arr in avail_ivs) / iv_w_sum
         else:
-            stds, lowers, uppers = std_rf, low_rf, high_rf
+            stds = np.mean(np.vstack([s_arr for _, s_arr, _, _ in avail_ivs]), axis=0)
+            lowers = np.mean(np.vstack([l_arr for _, _, l_arr, _ in avail_ivs]), axis=0)
+            uppers = np.mean(np.vstack([h_arr for _, _, _, h_arr in avail_ivs]), axis=0)
 
         baseline = DummyRegressor(strategy="mean")
         baseline.fit(Xtr, ytr)
@@ -331,6 +335,8 @@ def evaluate(
         report_st = {
             "n_train": int(len(ytr)),
             "n_test": int(len(yte)),
+            "test_y_mean": float(np.mean(yte)),
+            "test_y_std": float(np.std(yte, ddof=1)) if len(yte) > 1 else 0.0,
             "mae": cons_mae,
             "rmse": cons_rmse,
             "r2": cons_r2,
@@ -455,6 +461,10 @@ def evaluate(
             "uncertainty_mean_std": overall_std,
             "mean_interval_width": overall_width,
             "conformal_coverage_90": overall_coverage,
+            "roc_auc_1um": float(roc_auc_score((y_true >= 6.0).astype(int), y_pred)) if len(y_true) > 1 else None,
+            "calibration_slope": float(np.polyfit(y_pred, y_true, 1)[0]) if len(y_true) > 1 else None,
+            "calibration_intercept": float(np.polyfit(y_pred, y_true, 1)[1]) if len(y_true) > 1 else None,
+            "pred_to_true_sd_ratio": float(np.std(y_pred) / np.std(y_true)) if len(y_true) > 1 and np.std(y_true) > 0 else None,
             "calibration_quartiles": _calibration_quartiles(y_true, y_pred, y_std, y_lower, y_upper) if len(y_true) else [],
         },
         "per_subtype": per_subtype,

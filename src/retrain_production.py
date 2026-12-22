@@ -15,9 +15,10 @@ import sklearn
 import xgboost as xgb
 from mapie.regression import CrossConformalRegressor
 from rdkit import __version__ as rdkit_version
+from scipy.optimize import minimize
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import KFold, cross_val_predict
+from sklearn.model_selection import GroupKFold, KFold, cross_val_predict
 
 from src.config import (
     LOG_LEVEL,
@@ -34,7 +35,7 @@ from src.config import (
 )
 from src.data_loader import load_and_clean
 from src.features import build_feature_matrix
-from src.scaffold_split import split_smiles_globally
+from src.scaffold_split import _murcko_scaffold_smiles, split_smiles_globally
 
 logger = logging.getLogger(__name__)
 
@@ -137,17 +138,32 @@ LGBM_DEFAULT_PARAMS: Dict[str, Dict[str, Any]] = {
 }
 
 
-def train_conformal_model(base_model, X_train: np.ndarray, y_train: np.ndarray, cv: int = MAPIE_CV_FOLDS):
-    """Wrap a scikit-learn compatible regressor in MAPIE CrossConformalRegressor (Jackknife+)."""
+def train_conformal_model(
+    base_model,
+    X_train: np.ndarray,
+    y_train: np.ndarray,
+    cv: int = MAPIE_CV_FOLDS,
+    groups: np.ndarray | None = None,
+):
+    """Wrap a scikit-learn compatible regressor in MAPIE CrossConformalRegressor (5-fold CV+)."""
+    cv_splitter = GroupKFold(n_splits=cv) if groups is not None else cv
     conformal = CrossConformalRegressor(
         estimator=base_model,
-        cv=cv,
+        cv=cv_splitter,
         confidence_level=MAPIE_CONFIDENCE,
         method="plus",
         n_jobs=1,
     )
-    conformal.fit_conformalize(X_train, y_train)
-    logger.info("Conformal model trained: cv=%d, confidence=%.2f", cv, MAPIE_CONFIDENCE)
+    if groups is not None:
+        conformal.fit_conformalize(X_train, y_train, groups=groups)
+    else:
+        conformal.fit_conformalize(X_train, y_train)
+    logger.info(
+        "Conformal model trained: cv=%s, grouped=%s, confidence=%.2f",
+        cv,
+        groups is not None,
+        MAPIE_CONFIDENCE,
+    )
     return conformal
 
 
@@ -169,26 +185,44 @@ def _compute_validation_weights(
     X_tr: np.ndarray,
     y_tr: np.ndarray,
     cv_folds: int = MAPIE_CV_FOLDS,
+    groups: np.ndarray | None = None,
 ) -> tuple[Dict[str, float], Dict[str, float]]:
-    """Compute validation-weighted consensus weights from 5-fold out-of-fold RMSE (and RF OOB RMSE)."""
-    kf = KFold(n_splits=cv_folds, shuffle=True, random_state=42)
-    oof_xgb = cross_val_predict(base_xgb, X_tr, y_tr, cv=kf, n_jobs=1)
-    oof_lgb = cross_val_predict(base_lgb, X_tr, y_tr, cv=kf, n_jobs=1)
+    """Compute convex simplex NNLS consensus weights for XGBoost + LightGBM via scaffold-grouped 5-fold OOF CV.
+
+    RandomForest is evaluated on the same folds as a comparator baseline but assigned weight 0.0
+    in the production consensus because the compact 40-tree RF degrades OOF RMSE across all subtypes.
+    """
+    if groups is not None:
+        splitter = GroupKFold(n_splits=cv_folds)
+        oof_xgb = cross_val_predict(base_xgb, X_tr, y_tr, cv=splitter, groups=groups, n_jobs=1)
+        oof_lgb = cross_val_predict(base_lgb, X_tr, y_tr, cv=splitter, groups=groups, n_jobs=1)
+        oof_rf = cross_val_predict(rf_model, X_tr, y_tr, cv=splitter, groups=groups, n_jobs=1)
+    else:
+        splitter = KFold(n_splits=cv_folds, shuffle=True, random_state=42)
+        oof_xgb = cross_val_predict(base_xgb, X_tr, y_tr, cv=splitter, n_jobs=1)
+        oof_lgb = cross_val_predict(base_lgb, X_tr, y_tr, cv=splitter, n_jobs=1)
+        oof_rf = cross_val_predict(rf_model, X_tr, y_tr, cv=splitter, n_jobs=1)
+
     rmse_xgb = float(np.sqrt(mean_squared_error(y_tr, oof_xgb)))
     rmse_lgb = float(np.sqrt(mean_squared_error(y_tr, oof_lgb)))
-    if hasattr(rf_model, "oob_prediction_") and rf_model.oob_prediction_ is not None:
-        rmse_rf = float(np.sqrt(mean_squared_error(y_tr, rf_model.oob_prediction_)))
-    else:
-        oof_rf = cross_val_predict(rf_model, X_tr, y_tr, cv=kf, n_jobs=1)
-        rmse_rf = float(np.sqrt(mean_squared_error(y_tr, oof_rf)))
+    rmse_rf = float(np.sqrt(mean_squared_error(y_tr, oof_rf)))
 
-    inv_scores = {
-        "XGBoost": 1.0 / max(rmse_xgb, 1e-3) ** 4,
-        "LightGBM": 1.0 / max(rmse_lgb, 1e-3) ** 4,
-        "RandomForest": 1.0 / max(rmse_rf, 1e-3) ** 4,
+    oof_mat = np.column_stack([oof_xgb, oof_lgb])
+    res = minimize(
+        lambda w: float(np.mean((y_tr - oof_mat @ w) ** 2)),
+        x0=np.array([0.5, 0.5]),
+        bounds=[(0.0, 1.0), (0.0, 1.0)],
+        constraints={"type": "eq", "fun": lambda w: float(np.sum(w) - 1.0)},
+    )
+    w_opt = res.x / max(float(np.sum(res.x)), 1e-12)
+    w_xgb = round(float(w_opt[0]), 4)
+    w_lgb = round(1.0 - w_xgb, 4)
+
+    weights = {
+        "XGBoost": w_xgb,
+        "LightGBM": w_lgb,
+        "RandomForest": 0.0,
     }
-    total_inv = sum(inv_scores.values())
-    weights = {k: round(v / total_inv, 4) for k, v in inv_scores.items()}
     rmses = {
         "XGBoost": round(rmse_xgb, 4),
         "LightGBM": round(rmse_lgb, 4),
@@ -400,28 +434,29 @@ def retrain_production_models(data_path: str = "data/raw") -> Dict[str, Any]:
 
         y_tr = tr_sub["pchembl_value"].to_numpy(dtype=float)
         y_te = te_sub["pchembl_value"].to_numpy(dtype=float)
+        groups_tr = np.array([_murcko_scaffold_smiles(s) for s in tr_sub["smiles"]])
 
         xgb_params = dict(DEFAULT_PARAMS[st])
-        xgb_params.update({"tree_method": "hist", "n_jobs": 1, "random_state": 42})
+        xgb_params.update({"tree_method": "hist", "n_jobs": 4, "random_state": 42})
         base_xgb = xgb.XGBRegressor(**xgb_params)
-        xgb_conformal = train_conformal_model(base_xgb, X_tr, y_tr, cv=MAPIE_CV_FOLDS)
+        xgb_conformal = train_conformal_model(base_xgb, X_tr, y_tr, cv=MAPIE_CV_FOLDS, groups=groups_tr)
 
         lgb_params = dict(LGBM_DEFAULT_PARAMS[st])
-        lgb_params.update({"verbose": -1, "n_jobs": 1, "random_state": 42})
+        lgb_params.update({"verbose": -1, "n_jobs": 4, "random_state": 42})
         base_lgb = lgb.LGBMRegressor(**lgb_params)
-        lgb_conformal = train_conformal_model(base_lgb, X_tr, y_tr, cv=MAPIE_CV_FOLDS)
+        lgb_conformal = train_conformal_model(base_lgb, X_tr, y_tr, cv=MAPIE_CV_FOLDS, groups=groups_tr)
 
         rf_base = RandomForestRegressor(
             n_estimators=40,
             max_depth=10,
             min_samples_leaf=5,
             max_features="sqrt",
-            n_jobs=-1,
+            n_jobs=4,
             random_state=42,
         )
-        rf_conformal = train_conformal_model(rf_base, X_tr, y_tr, cv=MAPIE_CV_FOLDS)
+        rf_conformal = train_conformal_model(rf_base, X_tr, y_tr, cv=MAPIE_CV_FOLDS, groups=groups_tr)
 
-        w_st, rmses_st = _compute_validation_weights(base_xgb, base_lgb, rf_base, X_tr, y_tr)
+        w_st, rmses_st = _compute_validation_weights(base_xgb, base_lgb, rf_base, X_tr, y_tr, groups=groups_tr)
         consensus_weights_map[st] = w_st
 
         preds_te_xgb = np.asarray(xgb_conformal.predict(X_te), dtype=float).ravel()

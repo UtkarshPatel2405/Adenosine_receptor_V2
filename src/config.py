@@ -36,7 +36,7 @@ MAPIE_CV_FOLDS = 5
 MAPIE_CONFIDENCE = 0.90
 CONFORMAL_ALPHA = 0.10
 
-Y_RAND_ITERATIONS = 20
+Y_RAND_ITERATIONS = 100
 
 FEATURE_NAN_THRESHOLD = 0.05
 FEATURE_VAR_THRESHOLD = 0.01
@@ -59,8 +59,12 @@ _RUN_TIMESTAMP: str | None = None
 def _get_run_id() -> str:
     global _RUN_ID
     if _RUN_ID is None:
-        import uuid
-        _RUN_ID = f"ADENO_{_time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
+        env_id = os.getenv("ADENOSINE_RUN_ID", "").strip()
+        if env_id:
+            _RUN_ID = env_id
+        else:
+            import uuid
+            _RUN_ID = f"ADENO_{_time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
     return _RUN_ID
 
 
