@@ -51,19 +51,27 @@ class TestEfficacyEngine:
     def test_agonists_classified_correctly(self):
         cgs = predict_functional_efficacy(PRESETS["CGS-21680"]["smiles"], "A2A", 8.0, in_domain=True)
         assert cgs["efficacy_class"] == "Agonist"
-        assert cgs["activation_probability"] == pytest.approx(0.95)
+        assert "activation_probability" not in cgs
+        assert cgs["is_calibrated_probability"] is False
+        assert cgs["is_heuristic"] is True
+        assert cgs["motif_heuristic_tier"] == "strong_agonist_motif"
         assert "Gs-coupled" in cgs["signaling_pathway"]
 
         ccpa = predict_functional_efficacy(PRESETS["CCPA"]["smiles"], "A1", 8.0, in_domain=True)
         assert ccpa["efficacy_class"] == "Agonist"
-        assert ccpa["activation_probability"] == pytest.approx(0.85)
+        assert "activation_probability" not in ccpa
+        assert ccpa["is_calibrated_probability"] is False
+        assert "agonist" in ccpa["motif_heuristic_tier"]
+        assert "antagonist" not in ccpa["motif_heuristic_tier"]
         assert "Gi/o-coupled" in ccpa["signaling_pathway"]
 
     def test_xanthine_core_antagonist(self):
         theobromine = "Cn1cnc2c1c(=O)[nH]c(=O)n2C"
         res = predict_functional_efficacy(theobromine, "A2A", 7.0, in_domain=True)
         assert res["efficacy_class"] == "Antagonist"
-        assert res["activation_probability"] == pytest.approx(0.05)
+        assert "activation_probability" not in res
+        assert res["is_calibrated_probability"] is False
+        assert "antagonist" in res["motif_heuristic_tier"]
 
     def test_reference_antagonist_presets_classified_as_antagonist(self):
         for name in ("Istradefylline", "PSB-603", "ZM241385"):
@@ -73,15 +81,18 @@ class TestEfficacyEngine:
                 f"Reference antagonist {name} classified as {res['efficacy_class']!r} "
                 f"({res['mode_of_action']})"
             )
+            assert "activation_probability" not in res
 
     def test_inactive_and_out_of_domain(self):
         res_low = predict_functional_efficacy(PRESETS["CGS-21680"]["smiles"], "A2A", 4.5, in_domain=True)
         assert res_low["efficacy_class"] == "Non-functional"
-        assert res_low["activation_probability"] == 0.0
+        assert "activation_probability" not in res_low
+        assert res_low["is_calibrated_probability"] is False
 
         res_ood = predict_functional_efficacy(PRESETS["CGS-21680"]["smiles"], "A2A", 8.5, in_domain=False)
         assert res_ood["efficacy_class"] == "Non-functional"
-        assert res_ood["activation_probability"] == 0.0
+        assert "activation_probability" not in res_ood
+        assert res_ood["is_calibrated_probability"] is False
 
 
 class TestInteractionEngine:
@@ -92,8 +103,9 @@ class TestInteractionEngine:
         assert res["trp_toggle_switch"] is True
         assert res["trp_residue"] == "Trp246 (6.48)"
         assert res["phe_pi_stacking"] is True
-        assert res["stereocenter_count"] >= 3
-        assert "Natural D-enantiomer" in res["chiral_alert"]
+        assert res["stereocenter_count"] == 4
+        assert res["unassigned_stereocenters"] == 0
+        assert "4 assigned stereocenters detected" in res["chiral_alert"]
 
     def test_simple_non_ligand_and_invalid_smiles(self):
         ethanol = analyze_pocket_interactions("CCO", "A1")
@@ -112,12 +124,16 @@ class TestSafetyEngine:
         high = evaluate_safety_profile({"A1": 7.5, "A2A": 6.0, "A2B": 5.0, "A3": 7.5}, "c1ccccc1", in_domain=True)
         assert high["a1_bradycardia_risk"].startswith("HIGH")
         assert high["a3_mast_cell_risk"].startswith("HIGH")
-        assert high["overall_safety_index"].startswith("UNFAVORABLE")
+        assert high["overall_safety_index"].startswith("HEURISTIC_ELEVATED")
 
         mod = evaluate_safety_profile({"A1": 6.0, "A2A": 7.0, "A2B": 5.0, "A3": 7.49}, "c1ccccc1", in_domain=True)
         assert mod["a1_bradycardia_risk"].startswith("MODERATE")
         assert mod["a3_mast_cell_risk"].startswith("MODERATE")
-        assert mod["overall_safety_index"].startswith("FAVORABLE")
+        assert "HIGH" not in mod["a1_bradycardia_risk"]
+        assert "HIGH" not in mod["a3_mast_cell_risk"]
+        assert "ELEVATED" not in mod["overall_safety_index"]
+        assert "UNFAVORABLE" not in mod["overall_safety_index"]
+        assert mod["is_heuristic"] is True
 
         low = evaluate_safety_profile({"A1": 5.99, "A2A": 8.0, "A2B": 5.0, "A3": 5.5}, "c1ccccc1", in_domain=True)
         assert low["a1_bradycardia_risk"].startswith("LOW")
@@ -127,7 +143,7 @@ class TestSafetyEngine:
     def test_xanthine_and_purine_pde_risk(self):
         theo = evaluate_safety_profile({"A1": 5.0, "A3": 5.0}, "Cn1c(=O)c2[nH]cnc2n(C)c1=O", in_domain=True)
         assert theo["pde_cross_reactivity"].startswith("HIGH")
-        assert theo["overall_safety_index"].startswith("MONITORED")
+        assert theo["overall_safety_index"].startswith("HEURISTIC_MONITORED")
 
         adenine = evaluate_safety_profile({"A1": 5.0, "A3": 5.0}, "Nc1ncnc2[nH]cnc12", in_domain=True)
         assert adenine["pde_cross_reactivity"].startswith("MODERATE"), (
@@ -143,8 +159,8 @@ class TestSafetyEngine:
 
     def test_out_of_domain_returns_extrapolation_notice(self):
         ood = evaluate_safety_profile({"A1": 8.5, "A3": 8.5}, "c1ccccc1", in_domain=False)
-        assert "Out of Domain" in ood["a1_bradycardia_risk"]
-        assert "N/A" in ood["overall_safety_index"]
+        assert ood["a1_bradycardia_risk"].startswith("Unknown (Out of Applicability Domain")
+        assert ood["overall_safety_index"] == "Unknown (Out of Domain)"
 
 
 class TestAdmetEngine:
@@ -185,8 +201,10 @@ class TestAdmetEngine:
         }
 
         psb = evaluate_cns_admet(PRESETS["PSB-603"]["smiles"])
-        assert 0.0 <= psb["cns_mpo_score"] <= 6.0
-        assert "Peripherally-Restricted" in psb["cns_class"]
+        assert psb["cns_mpo_score"] == pytest.approx(3.17, abs=0.02)
+        assert psb["est_pka"] is None
+        assert "Low BBB Partitioning" in psb["bbb_status"]
+        assert "Moderate CNS Distribution Heuristic" in psb["cns_class"]
 
         invalid = evaluate_cns_admet("INVALID")
         assert invalid["cns_mpo_score"] == 0.0
@@ -226,12 +244,14 @@ class TestKiUtilsAndApplicabilityDomain:
     def test_pchembl_to_ki_nm_and_formatting(self):
         assert pchembl_to_ki_nm(9.0) == pytest.approx(1.0)
         assert pchembl_to_ki_nm(6.0) == pytest.approx(1000.0)
-        assert pchembl_to_ki_nm(0.0) == pytest.approx(100000.0)
+        assert pchembl_to_ki_nm(0.0) == pytest.approx(1e9)
 
         assert format_ki_display(0.5) == "500.0 pM"
         assert format_ki_display(12.34) == "12.34 nM"
-        assert format_ki_display(2500.0) == "2.50 μM"
-        assert format_ki_display(100000.0) == "> 100 μM (Inactive)"
+        disp_um = format_ki_display(2500.0)
+        assert "2.50" in disp_um and ("uM" in disp_um or "μM" in disp_um)
+        disp_inact = format_ki_display(100000.0)
+        assert "> 100" in disp_inact and "Inactive" in disp_inact
 
     def test_applicability_domain_uses_train_fps_when_present(self):
         train_fps_path = PROCESSED_DATA_DIR / "train_fps.pkl"

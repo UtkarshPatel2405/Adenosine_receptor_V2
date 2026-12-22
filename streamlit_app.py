@@ -51,15 +51,17 @@ PLOTLY_LIGHT_LAYOUT = dict(
 )
 
 DOWNLOAD_WHITELIST: Dict[str, Path] = {
-    "A1_pki.csv": PROCESSED_DATA_DIR / "A1_pki.csv",
-    "A2A_pki.csv": PROCESSED_DATA_DIR / "A2A_pki.csv",
-    "A2B_pki.csv": PROCESSED_DATA_DIR / "A2B_pki.csv",
-    "A3_pki.csv": PROCESSED_DATA_DIR / "A3_pki.csv",
-    "evaluation_report.json": OUTPUTS_DIR / "evaluation_report.json",
-    "holdout_predictions.csv": OUTPUTS_DIR / "holdout_predictions.csv",
-    "dataset_diagnostics.json": OUTPUTS_DIR / "dataset_diagnostics.json",
-    "training_summary.json": OUTPUTS_DIR / "training_summary.json",
-    "global_split.json": PROCESSED_DATA_DIR / "global_split.json",
+    "evaluation_report_v3.json": OUTPUTS_DIR / "v3" / "evaluation_report_v3.json",
+    "provenance_v3.json": OUTPUTS_DIR / "v3" / "provenance_v3.json",
+    "y_randomization_v3.json": OUTPUTS_DIR / "v3" / "y_randomization_v3.json",
+    "phase2_sensitivity.json": OUTPUTS_DIR / "v3" / "phase2_sensitivity.json",
+    "sanity_checks_v3.json": OUTPUTS_DIR / "v3" / "sanity_checks_v3.json",
+    "phase4_independent_audit.json": OUTPUTS_DIR / "v3" / "phase4_independent_audit.json",
+    "holdout_predictions_v3.parquet": OUTPUTS_DIR / "v3" / "holdout_predictions_v3.parquet",
+    "global_split_v3.json": PROCESSED_DATA_DIR / "canonical" / "global_split_v3.json",
+    "endpoint_summary.json": PROCESSED_DATA_DIR / "canonical" / "endpoint_summary.json",
+    "filter_audit.json": PROCESSED_DATA_DIR / "canonical" / "filter_audit.json",
+    "canonical_endpoints.parquet": PROCESSED_DATA_DIR / "canonical" / "canonical_endpoints.parquet",
 }
 
 HELP_PKI = (
@@ -67,16 +69,17 @@ HELP_PKI = (
     "7.0 = 100 nM (strong); 8.0+ = <= 10 nM (high-potency drug range)."
 )
 HELP_MAPIE = (
-    "90% MAPIE Jackknife+ Conformal Prediction Interval (alpha = 0.10) calibrated on "
-    "5-fold cross-validation residuals and scaled by training-set distance."
+    "Marginal 90% conformal/empirical intervals (alpha = 0.10). "
+    "0/12 cells are decision-grade: tail under-coverage remains on A1 >=7.5, A2B <6.0, and A3 <6.0; "
+    "A2A/A2B/A3 use 2-DOF empirical recalibration (not finite-sample conformal)."
 )
 HELP_AD = (
-    "OECD Principle 3 Applicability Domain measured by maximum 2048-bit Morgan ECFP4 "
-    "Tanimoto similarity against curated training scaffolds plus physicochemical bounds."
+    "Per-subtype, per-task Applicability Domain measured by maximum chiral Morgan Tanimoto similarity "
+    "against train_fit compounds only plus physicochemical bounds. Thresholds calibrated on train_calib (v4: train_fit OOF)."
 )
 HELP_SCAFFOLD = (
-    "Strict 80/20 Bemis-Murcko scaffold split: entire core ring scaffolds stay exclusively "
-    "in training or holdout test sets with zero scaffold leakage."
+    "Global connected-component split uniting tautomer-canonicalized InChIKey14 and Murcko scaffolds "
+    "(0 overlap verified across all 6 identity keys)."
 )
 
 QUICK_TOUR_EXAMPLES = {
@@ -142,9 +145,9 @@ def _fmt_pct(val: Any, digits: int = 1, fallback: str = "N/A") -> str:
 
 def _badge_class(text: Any) -> str:
     s = str(text or "").upper()
-    if any(k in s for k in ("HIGH", "OUTSIDE", "UNFAVORABLE", "FAIL")):
+    if any(k in s for k in ("HIGH", "OUTSIDE", "ELEVATED", "UNFAVORABLE", "FAIL")):
         return "badge-rose"
-    if any(k in s for k in ("MODERATE", "BORDERLINE", "MONITORED", "UNCLASSIFIED")):
+    if any(k in s for k in ("MODERATE", "BORDERLINE", "MONITORED", "UNCLASSIFIED", "ABSTAIN", "UNKNOWN", "EXPERIMENTAL")):
         return "badge-amber"
     if any(k in s for k in ("LOW", "INSIDE", "FAVORABLE", "PASS", "AGONIST", "CLEAN", "ACTIVE")):
         return "badge-emerald"
@@ -262,27 +265,29 @@ def _load_benchmarks_bundle() -> Dict[str, Any]:
 
     holdout_rows: List[Dict[str, Any]] = []
     h_path = OUTPUTS_DIR / "holdout_predictions.csv"
-    num_cols = {"y_true", "y_pred_xgb", "y_pred_lgb", "y_pred_rf", "y_pred_consensus", "ci_low", "ci_high", "std_equiv"}
+    h_path = OUTPUTS_DIR / "v3" / "holdout_predictions_v3.parquet"
+    holdout_rows = []
     if h_path.is_file():
-        with open(h_path, "r", encoding="utf-8", newline="") as f:
-            for row in csv.DictReader(f):
-                parsed: Dict[str, Any] = {}
-                for k, v in row.items():
-                    if k in num_cols:
-                        try:
-                            parsed[k] = float(v) if v not in ("", None) else None
-                        except ValueError:
-                            parsed[k] = None
-                    else:
-                        parsed[k] = v
-                holdout_rows.append(parsed)
+        hdf = pd.read_parquet(h_path)
+        bdf = hdf[hdf["endpoint_task"] == "binding_ki_kd"].copy()
+        for row in bdf[["entity_id", "target_subtype", "y_true", "y_pred_raw", "y_pred_cal", "ci_low", "ci_high"]].itertuples(index=False):
+            holdout_rows.append(
+                {
+                    "smiles": str(row.entity_id),
+                    "subtype": str(row.target_subtype),
+                    "y_true": float(row.y_true),
+                    "y_pred_raw": float(row.y_pred_raw),
+                    "y_pred_cal": float(row.y_pred_cal),
+                    "ci_low": float(row.ci_low),
+                    "ci_high": float(row.ci_high),
+                }
+            )
 
     return {
-        "evaluation_report": _rj(OUTPUTS_DIR / "evaluation_report.json"),
-        "dataset_diagnostics": _rj(OUTPUTS_DIR / "dataset_diagnostics.json"),
-        "training_summary": _rj(OUTPUTS_DIR / "training_summary.json"),
-        "shap_summary": _rj(OUTPUTS_DIR / "shap" / "shap_summary.json"),
-        "y_randomization_summary": _rj(OUTPUTS_DIR / "y_randomization" / "y_randomization_summary.json"),
+        "evaluation_report_v3": _rj(OUTPUTS_DIR / "v3" / "evaluation_report_v3.json"),
+        "endpoint_summary": _rj(PROCESSED_DATA_DIR / "canonical" / "endpoint_summary.json"),
+        "y_randomization_v3": _rj(OUTPUTS_DIR / "v3" / "y_randomization_v3.json"),
+        "phase4_audit": _rj(OUTPUTS_DIR / "v3" / "phase4_independent_audit.json"),
         "holdout_predictions": holdout_rows,
     }
 
@@ -1747,8 +1752,20 @@ with ws_single:
         ])
 
         with sub_ov:
+            st.markdown(
+                """
+                <div class="caveat-banner">
+                  <strong>Research-Only v3 Status (0/12 Decision-Grade Cells):</strong> All 90% intervals are
+                  <strong>marginal only</strong> (tail under-coverage remains on A1 &ge;7.5, A2B &lt;6.0, A3 &lt;6.0).
+                  Cells with 2-DOF recalibration (A2A, A2B, A3) are <strong>empirical calibration only</strong>, not
+                  finite-sample conformal guarantees. Functional tasks are <strong>direction unverified</strong>;
+                  5/8 functional cells abstain (including A2B EC50, which fails utility vs 5-NN).
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
             st.subheader(
-                "Multi-Target Equilibrium Binding Profile",
+                "Multi-Target Equilibrium Binding Profile (Experimental Only)",
                 help=f"{HELP_PKI}  |  {HELP_MAPIE}",
             )
             cards_html = []
@@ -1841,13 +1858,17 @@ with ws_single:
                     ranked_list = sorted(SUBTYPES, key=lambda s: float(cons.get(s, 0.0)), reverse=True)
                 rank_rows = []
                 for idx_r, st_name in enumerate(ranked_list, start=1):
-                    lo, up, _ = _extract_interval_bounds(ivs_cons.get(st_name), float(cons.get(st_name, 0.0)))
+                    iv_obj = ivs_cons.get(st_name) or {}
+                    lo, up, _ = _extract_interval_bounds(iv_obj, float(cons.get(st_name, 0.0)))
+                    claim_raw = str((spec.get("calibration_claims_by_subtype") or {}).get(st_name) or iv_obj.get("claim_scope") or "")
+                    claim_lbl = "Empirical only (not conformal)" if "empirical" in claim_raw else "Marginal only (tail <85%)"
                     rank_rows.append(
                         f"<tr><td class='mono'>#{idx_r}</td><td><strong>Human {st_name}</strong></td>"
                         f"<td class='mono'>{_fmt_num(cons.get(st_name), 3)}</td>"
                         f"<td class='mono'>{_esc(_extract_ki_display(ki_map.get(st_name)))}</td>"
-                        f"<td class='mono'>[{_fmt_num(lo, 2)}, {_fmt_num(up, 2)}]</td></tr>"
+                        f"<td class='mono'>[{_fmt_num(lo, 2)}, {_fmt_num(up, 2)}] <span class='muted-note'>({claim_lbl})</span></td></tr>"
                     )
+                sel_note = _esc(spec.get("interval_calibration_note") or "Marginal 90% intervals only.")
                 st.markdown(
                     f"""
                     <div class="sci-card">
@@ -1858,6 +1879,7 @@ with ws_single:
                           <tbody>{"".join(rank_rows)}</tbody>
                         </table>
                       </div>
+                      <p class="muted-note" style="margin-top:8px;">{sel_note}</p>
                     </div>
                     """,
                     unsafe_allow_html=True,
@@ -1894,10 +1916,10 @@ with ws_single:
 
             def _build_model_table_html(preds_map: Dict[str, Any], ivs_map: Dict[str, Any], exp_flag: bool, exp_vals: Dict[str, Any], exp_label: str, exp_badge_cls: str) -> str:
                 specs = [
-                    ("Ensemble Mean (Consensus)", "Consensus", True),
-                    ("XGBoost (Conformal)", "XGBoost", False),
-                    ("LightGBM (Conformal)", "LightGBM", False),
-                    ("Random Forest (Conformal)", "RandomForest", False),
+                    ("Consensus (Experimental Only)", "Consensus", True),
+                    ("Ridge (Linear Candidate)", "Ridge", False),
+                    ("XGBoost (Active Where Wt > 0)", "XGBoost", False),
+                    ("LightGBM (Active Where Wt > 0)", "LightGBM", False),
                 ]
                 rows_str = ""
                 if exp_flag and exp_vals:
@@ -1915,22 +1937,50 @@ with ws_single:
                     for s in SUBTYPES:
                         val = mp.get(s)
                         if val is None:
-                            cells += '<td class="mono muted-note">N/A</td>'
+                            cells += '<td class="mono muted-note">-- (0.0 wt)</td>'
                         else:
-                            lo, up, _ = _extract_interval_bounds(mi.get(s), float(val))
                             v_fmt = f"<strong>{_fmt_num(val, 3)}</strong>" if hi else _fmt_num(val, 3)
-                            cells += f'<td class="mono">{v_fmt} <span class="muted-note">[{_fmt_num(lo, 2)}, {_fmt_num(up, 2)}]</span></td>'
+                            if key == "Consensus" and mi.get(s):
+                                lo, up, _ = _extract_interval_bounds(mi.get(s), float(val))
+                                cells += f'<td class="mono">{v_fmt} <span class="muted-note">[{_fmt_num(lo, 2)}, {_fmt_num(up, 2)}]</span></td>'
+                            else:
+                                cells += f'<td class="mono">{v_fmt}</td>'
                     lbl_fmt = f"<strong>{label}</strong>" if hi else label
                     rows_str += f"<tr><td>{lbl_fmt}</td>{cells}</tr>"
                 return rows_str
 
-            with st.expander("Model 1: Equilibrium Binding Affinity (pKi / pKd) — Ensemble Breakdown", expanded=False):
+            def _build_func_rows_html(task_obj: Dict[str, Any]) -> str:
+                cmap = task_obj.get("cells") or {}
+                out_rows = []
+                for s in SUBTYPES:
+                    c = cmap.get(s) or {"abstained": True, "status": "abstain_insufficient_validated_data", "reason": "missing"}
+                    if c.get("abstained"):
+                        out_rows.append(
+                            f"<tr><td><strong>Human {s}</strong></td>"
+                            f"<td><span class='badge badge-amber'>{_esc(c.get('status'))}</span></td>"
+                            f"<td class='muted-note'>Abstained (excluded from ranking)</td>"
+                            f"<td class='muted-note'>{_esc(c.get('reason', ''))}</td>"
+                            f"<td class='muted-note'>{_esc(c.get('confidence_tier', 'N/A'))}</td></tr>"
+                        )
+                    else:
+                        iv = c.get("interval_90") or {}
+                        ad_f = c.get("applicability_domain") or {}
+                        out_rows.append(
+                            f"<tr><td><strong>Human {s}</strong></td>"
+                            f"<td><span class='badge badge-amber'>Experimental (Direction Unverified)</span></td>"
+                            f"<td class='mono'><strong>{_fmt_num(c.get('prediction'), 3)}</strong></td>"
+                            f"<td class='mono'>[{_fmt_num(iv.get('lower'), 2)}, {_fmt_num(iv.get('upper'), 2)}] (w={_fmt_num(iv.get('width'), 2)})</td>"
+                            f"<td class='muted-note'>{_esc(c.get('confidence_tier', 'N/A'))} | AD: {'In' if ad_f.get('in_domain') else 'Out'} ({_fmt_num(ad_f.get('tanimoto_max'), 3)})</td></tr>"
+                        )
+                return "".join(out_rows)
+
+            with st.expander("Equilibrium Binding (Ki/Kd) - Candidate Breakdown (RF=0.0 wt)", expanded=False):
                 m1_rows_html = _build_model_table_html(
                     preds,
                     data.get("intervals", {}),
                     in_db,
                     db_val,
-                    f"Known Experimental pKi ({db_status})",
+                    f"Experimental Binding pKi ({db_status})",
                     "badge-emerald",
                 )
                 st.markdown(
@@ -1945,22 +1995,29 @@ with ws_single:
                     unsafe_allow_html=True,
                 )
 
-            with st.expander("Model 2: Functional & Displacement Potency (pIC50 / pEC50) — Ensemble Breakdown", expanded=False):
-                fa = data.get("functional_activity") or {}
-                m2_rows_html = _build_model_table_html(
-                    fa.get("predictions") or {},
-                    fa.get("intervals") or {},
-                    bool(fa.get("in_database")),
-                    fa.get("db_value") or {},
-                    f"Known Experimental pIC50/pEC50 ({fa.get('db_status', '')})",
-                    "badge-sky",
-                )
+            fe = data.get("functional_endpoints") or {}
+            with st.expander("Functional EC50 - direction unverified (Excluded from Ranking)", expanded=False):
+                ec_rows = _build_func_rows_html(fe.get("functional_ec50") or {})
                 st.markdown(
                     f"""
                     <div class="table-wrap">
                       <table class="data-table">
-                        <thead><tr><th>Model / Source</th><th>A1 (pIC50/pEC50)</th><th>A2A (pIC50/pEC50)</th><th>A2B (pIC50/pEC50)</th><th>A3 (pIC50/pEC50)</th></tr></thead>
-                        <tbody>{m2_rows_html}</tbody>
+                        <thead><tr><th>Subtype</th><th>Status</th><th>pEC50</th><th>90% CI (Marginal/Empirical)</th><th>Confidence &amp; AD</th></tr></thead>
+                        <tbody>{ec_rows}</tbody>
+                      </table>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+            with st.expander("Functional IC50 - direction unverified (Excluded from Ranking)", expanded=False):
+                ic_rows = _build_func_rows_html(fe.get("functional_ic50") or {})
+                st.markdown(
+                    f"""
+                    <div class="table-wrap">
+                      <table class="data-table">
+                        <thead><tr><th>Subtype</th><th>Status</th><th>pIC50</th><th>90% CI (Marginal/Empirical)</th><th>Confidence &amp; AD</th></tr></thead>
+                        <tbody>{ic_rows}</tbody>
                       </table>
                     </div>
                     """,
@@ -2359,15 +2416,15 @@ with ws_single:
                 st.info("No training-set analogs found for this subtype.")
 
             st.divider()
-            st.subheader("Model & Dataset Provenance Manifest")
+            st.subheader("Model & Dataset Provenance Manifest (v3)")
             prov = provenance_payload()
             prov_kpis = [
-                ("Training Run ID", prov.get("training_run_id") or prov.get("run_id") or "N/A"),
+                ("Run ID", prov.get("run_id") or "N/A"),
                 ("Platform Version", f"v{prov.get('version', APP_VERSION)}"),
-                ("Trained At", prov.get("trained_at") or prov.get("timestamp") or "N/A"),
-                ("Training Molecules", prov.get("train_records", "N/A")),
-                ("Data Fingerprint", prov.get("data_fingerprint", "N/A")),
-                ("Model Fingerprint", prov.get("model_fingerprint", "N/A")),
+                ("Snapshot Mode", prov.get("snapshot_mode") or "offline_frozen_option_a_plus"),
+                ("Git Commit", (prov.get("git") or {}).get("commit", "N/A")[:12]),
+                ("Split SHA-256", (prov.get("split_manifest_sha256") or "N/A")[:16]),
+                ("Hashed Artifacts", len(prov.get("artifact_sha256") or {})),
             ]
             kpi_html = "".join(
                 f'<div class="kpi-card"><div class="kpi-label">{_esc(lbl)}</div>'
@@ -2378,12 +2435,12 @@ with ws_single:
 
             with st.expander("SHA-256 Artifact Checksums", expanded=False):
                 hash_rows = []
-                for k, v in (prov.get("data_hashes") or {}).items():
-                    hash_rows.append(("Processed Data", k, v or "Missing"))
-                for k, v in (prov.get("model_hashes") or {}).items():
-                    hash_rows.append(("Production Model", k, v or "Missing"))
+                for k, v in (prov.get("raw_snapshot_hashes") or {}).items():
+                    hash_rows.append(("Raw Immutable Snapshot", k, str(v)[:16]))
+                for k, v in (prov.get("artifact_sha256") or {}).items():
+                    hash_rows.append(("v3 Artifact", k, str(v)[:16]))
                 h_html = "".join(
-                    f"<tr><td><span class='badge {'badge-sky' if c == 'Processed Data' else 'badge-emerald'}'>{c}</span></td>"
+                    f"<tr><td><span class='badge {'badge-sky' if 'Raw' in c else 'badge-emerald'}'>{c}</span></td>"
                     f"<td class='mono'>{_esc(p)}</td><td class='mono'>{_esc(h)}</td></tr>"
                     for c, p, h in hash_rows
                 )
@@ -2507,19 +2564,20 @@ with ws_batch:
         )
 
 with ws_bench:
-    st.subheader("Out-of-Distribution Bemis-Murcko Scaffold Holdout Benchmarks", help=HELP_SCAFFOLD)
+    st.subheader("v3 Global Connected-Component Split Holdout Benchmarks (0/12 Decision-Grade)", help=HELP_SCAFFOLD)
     bdata = _load_benchmarks_bundle()
-    ev = bdata.get("evaluation_report") or {}
-    ov = ev.get("overall") or {}
-    per = ev.get("per_subtype") or {}
+    ev = bdata.get("evaluation_report_v3") or {}
+    macro = ev.get("binding_ki_kd_macro_average_secondary") or {}
+    b_cells = (ev.get("cells") or {}).get("binding_ki_kd") or {}
+    p4 = bdata.get("phase4_audit") or {}
 
     bench_kpis = [
-        ("Consensus R2", _fmt_num(ov.get("r2", ov.get("model_r2")), 3), f"Test N = {ev.get('n_test', 'N/A')}"),
-        ("Spearman rho", _fmt_num(ov.get("spearman_rho"), 3), "Rank-order correlation"),
-        ("Consensus MAE", _fmt_num(ov.get("mae", ov.get("model_mae")), 3), "pKi units"),
-        ("Consensus RMSE", _fmt_num(ov.get("rmse", ov.get("model_rmse")), 3), "pKi units"),
-        ("90% MAPIE Coverage", _fmt_pct(ov.get("conformal_coverage_90"), 1), "Target nominal: 90.0%"),
-        ("Mean CI Width", _fmt_num(ov.get("mean_interval_width"), 2), "pKi interval span"),
+        ("Macro R2 (Secondary*)", _fmt_num(macro.get("mean_r2"), 3), "*Correlated overlapping molecules"),
+        ("Macro MAE (Secondary*)", _fmt_num(macro.get("mean_mae"), 3), "pKi units"),
+        ("Macro 5-NN R2", _fmt_num(macro.get("mean_5nn_r2"), 3), "Chiral Morgan Tanimoto"),
+        ("Macro 90% Cov. (Marg.)", _fmt_pct(macro.get("mean_coverage_90"), 1), f"Width: {_fmt_num(macro.get('mean_width'), 2)}"),
+        ("Decision-Grade Cells", "0 / 12", "Open tail & recal blockers"),
+        ("Independent Audit", f"{p4.get('n_passed', 0)}/{p4.get('n_checks', 0)} PASS", f"Run: {(ev.get('run_id') or 'N/A')[:18]}"),
     ]
     st.markdown(
         '<div class="kpi-grid">'
@@ -2533,26 +2591,33 @@ with ws_bench:
 
     bc1, bc2 = st.columns(2, gap="large")
     with bc1:
-        sub_rows = "".join(
-            f"<tr><td><strong>Human {s}</strong></td><td class='mono'>{per.get(s, {}).get('n_test', 'N/A')}</td>"
-            f"<td class='mono'><strong>{_fmt_num(per.get(s, {}).get('r2'), 3)}</strong></td>"
-            f"<td class='mono'>{_fmt_num(per.get(s, {}).get('spearman_rho'), 3)}</td>"
-            f"<td class='mono'>{_fmt_num(per.get(s, {}).get('mae'), 3)}</td>"
-            f"<td class='mono'>{_fmt_num(per.get(s, {}).get('rmse'), 3)}</td>"
-            f"<td class='mono'>{_fmt_num(per.get(s, {}).get('xgb_r2'), 3)}</td>"
-            f"<td class='mono'>{_fmt_num(per.get(s, {}).get('lgb_r2'), 3)}</td>"
-            f"<td class='mono'>{_fmt_num(per.get(s, {}).get('rf_r2'), 3)}</td>"
-            f"<td class='mono'>{_fmt_pct(per.get(s, {}).get('conformal_coverage_90'), 1)}</td></tr>"
-            for s in SUBTYPES
-        )
+        sub_rows = []
+        for s in SUBTYPES:
+            c = b_cells.get(s) or {}
+            m = c.get("test_metrics_v3") or {}
+            nn5 = (c.get("baselines") or {}).get("nn5_chiral_tanimoto") or {}
+            p5 = c.get("paired_vs_5nn_cluster_bootstrap") or {}
+            claim = "Empirical only (not conformal)" if "empirical" in str(c.get("calibration_claim", "")) else "Marginal only (tail <85%)"
+            p_val = p5.get("p_model_not_better_r2")
+            inc_tag = " (inconclusive)" if p_val is not None and p_val >= 0.05 else ""
+            sub_rows.append(
+                f"<tr><td><strong>Human {s}</strong></td><td class='mono'>{c.get('n_test', 'N/A')}</td>"
+                f"<td class='mono'><strong>{_fmt_num(m.get('r2'), 3)}</strong></td>"
+                f"<td class='mono'>{_fmt_num(m.get('spearman_rho'), 3)}</td>"
+                f"<td class='mono'>{_fmt_num(m.get('mae'), 3)}</td>"
+                f"<td class='mono'>{_fmt_num(nn5.get('r2'), 3)}</td>"
+                f"<td class='mono'>{_fmt_num(p5.get('delta_r2'), 3)}{inc_tag}</td>"
+                f"<td class='mono'>{_fmt_pct(m.get('coverage_90'), 1)}</td>"
+                f"<td><span class='badge badge-amber'>{claim}</span></td></tr>"
+            )
         st.markdown(
             f"""
             <div class="sci-card">
-              <div class="sci-card-header"><h2 class="sci-card-title">Holdout Performance by Subtype (Scaffold Split)</h2></div>
+              <div class="sci-card-header"><h2 class="sci-card-title">Primary Binding Ki/Kd Metrics (Untouched Test)</h2></div>
               <div class="table-wrap">
                 <table class="data-table">
-                  <thead><tr><th>Subtype</th><th>Test N</th><th>Consensus R2</th><th>Spearman</th><th>MAE</th><th>RMSE</th><th>XGB R2</th><th>LGB R2</th><th>RF R2</th><th>90% Cov.</th></tr></thead>
-                  <tbody>{sub_rows}</tbody>
+                  <thead><tr><th>Subtype</th><th>Test N</th><th>R2</th><th>Spearman</th><th>MAE</th><th>5-NN R2</th><th>dR2</th><th>Marg. Cov.</th><th>Claim</th></tr></thead>
+                  <tbody>{"".join(sub_rows)}</tbody>
                 </table>
               </div>
             </div>
@@ -2561,31 +2626,32 @@ with ws_bench:
         )
     with bc2:
         fig_r2 = go.Figure()
-        for name, key, col in [
-            ("Consensus", "r2", "#0284C7"),
-            ("XGBoost", "xgb_r2", "#059669"),
-            ("LightGBM", "lgb_r2", "#7C3AED"),
-            ("Random Forest", "rf_r2", "#D97706"),
-        ]:
-            fig_r2.add_trace(go.Bar(name=name, x=SUBTYPES, y=[per.get(s, {}).get(key) for s in SUBTYPES], marker_color=col))
+        fig_r2.add_trace(go.Bar(name="v3 Consensus", x=SUBTYPES, y=[(b_cells.get(s) or {}).get("test_metrics_v3", {}).get("r2") for s in SUBTYPES], marker_color="#0284C7"))
+        fig_r2.add_trace(go.Bar(name="5-NN Chiral Tanimoto", x=SUBTYPES, y=[((b_cells.get(s) or {}).get("baselines") or {}).get("nn5_chiral_tanimoto", {}).get("r2") for s in SUBTYPES], marker_color="#64748B"))
         fig_r2.update_layout(
             **PLOTLY_LIGHT_LAYOUT,
             height=340,
             barmode="group",
-            title="Grouped Holdout R2 Across Models",
-            yaxis=dict(title="Holdout R2", gridcolor="#E2E8F0", zerolinecolor="#94A3B8"),
+            title="v3 Consensus vs 5-NN Chiral Tanimoto R2",
+            yaxis=dict(title="Untouched Test R2", gridcolor="#E2E8F0", zerolinecolor="#94A3B8"),
             legend=dict(orientation="h", y=1.14, x=0.5, xanchor="center"),
         )
         st.plotly_chart(fig_r2, width="stretch")
+
+    blockers = ev.get("open_blockers") or []
+    if blockers:
+        with st.expander("Open Blockers & Limitations (0/12 Decision-Grade)", expanded=True):
+            for b in blockers:
+                st.markdown(f"- {b}")
 
     pf1, pf2 = st.columns(2)
     with pf1:
         p_sub = st.selectbox("Filter Parity Subtype", ["ALL"] + SUBTYPES, key="parity_sub")
     with pf2:
         p_mod = st.selectbox(
-            "Filter Parity Model",
-            ["y_pred_consensus", "y_pred_xgb", "y_pred_lgb", "y_pred_rf"],
-            format_func=lambda k: {"y_pred_consensus": "Consensus", "y_pred_xgb": "XGBoost", "y_pred_lgb": "LightGBM", "y_pred_rf": "Random Forest"}[k],
+            "Filter Parity Prediction",
+            ["y_pred_cal", "y_pred_raw"],
+            format_func=lambda k: {"y_pred_cal": "Consensus (Calibrated)", "y_pred_raw": "Consensus (Raw)"}[k],
             key="parity_mod",
         )
 
@@ -2601,12 +2667,12 @@ with ws_bench:
         mn, mx = min(min(y_t), min(y_p)), max(max(y_t), max(y_p))
         with pc1:
             fig_par = go.Figure()
-            fig_par.add_trace(go.Scattergl(x=y_t, y=y_p, mode="markers", marker=dict(color="#0284C7", size=5, opacity=0.65), name="Holdout Compounds"))
+            fig_par.add_trace(go.Scattergl(x=y_t, y=y_p, mode="markers", marker=dict(color="#0284C7", size=5, opacity=0.65), name="Untouched Test Compounds"))
             fig_par.add_trace(go.Scatter(x=[mn, mx], y=[mn, mx], mode="lines", line=dict(color="#059669", dash="dash", width=2.5), name="Ideal y = x"))
             fig_par.update_layout(
                 **PLOTLY_LIGHT_LAYOUT,
                 height=340,
-                title=f"Holdout Parity (n={len(h_rows)})",
+                title=f"v3 Holdout Parity (n={len(h_rows)})",
                 xaxis=dict(title="Experimental pKi", gridcolor="#E2E8F0"),
                 yaxis=dict(title="Predicted pKi", gridcolor="#E2E8F0"),
             )
@@ -2622,16 +2688,17 @@ with ws_bench:
             )
             st.plotly_chart(fig_res, width="stretch")
 
-    with st.expander("Verified Artifact Downloads", expanded=False):
+    with st.expander("Verified v3 Artifact Downloads", expanded=False):
         dl_cols = st.columns(3)
         for idx_a, (art_name, art_path) in enumerate(DOWNLOAD_WHITELIST.items()):
             if art_path.is_file():
                 with dl_cols[idx_a % 3]:
+                    mime = "application/json" if art_name.endswith(".json") else "application/octet-stream" if art_name.endswith(".parquet") else "text/csv"
                     st.download_button(
                         f"Download {art_name}",
                         data=art_path.read_bytes(),
                         file_name=art_name,
-                        mime="application/json" if art_name.endswith(".json") else "text/csv",
+                        mime=mime,
                         key=f"dl_art_{art_name}",
                         width="stretch",
                     )
@@ -2639,7 +2706,7 @@ with ws_bench:
 st.markdown(
     f"""
     <div class="app-footer-light">
-      <span>Adenosine Receptor Profiler &middot; <span class="mono footer-accent">v{_esc(APP_VERSION)}</span> &middot; Conformal Multi-Target pKi Platform (Human A1, A2A, A2B, A3)</span>
+      <span>Adenosine Receptor Profiler &middot; <span class="mono footer-accent">v{_esc(APP_VERSION)}</span> &middot; v3 Pure-Modality Research Platform (Human A1, A2A, A2B, A3 &middot; 0/12 Decision-Grade)</span>
       <span>Research use only. Experimental assay confirmation required for pharmacological claims.</span>
     </div>
     """,

@@ -1,0 +1,47 @@
+{
+  "schema": "adeno-filter-audit/v1",
+  "snapshot_mode": "offline_frozen_option_a_plus",
+  "total_raw_rows": 54702,
+  "conservation_check": {
+    "exact_eligible_raw": 51313,
+    "censored_raw": 40,
+    "quarantined_raw": 3349,
+    "sum": 54702,
+    "exact_match": true
+  },
+  "tautomer_standardization": {
+    "unique_raw_smiles": 11614,
+    "tautomer_fallback_count": 0
+  },
+  "quarantine_breakdown": {
+    "ac50_quarantined": 984,
+    "ambiguous_relation": 124,
+    "binding_ec50_modality_mismatch": 676,
+    "functional_ki_kd_modality_mismatch": 1542,
+    "invalid_smiles": 22,
+    "unit_conversion_discrepancy": 1
+  },
+  "censored_raw_breakdown": {
+    "binding_ki_kd:upper_bound_p_lt": 40
+  },
+  "censored_unique_count": 38,
+  "exact_raw_by_task": {
+    "apparent_binding_ic50": 4879,
+    "binding_ki_kd": 43325,
+    "functional_ec50": 1386,
+    "functional_ic50": 1723
+  },
+  "deduplication": {
+    "exact_eligible_raw": 51313,
+    "dedup_chembl_parents_in_api": 8705,
+    "dedup_gpcrdb_chembl_reexport": 18751,
+    "dedup_exact_intra_source": 198,
+    "cross_db_same_assay_conflicts": 1,
+    "exact_after_dedup": 23659
+  },
+  "aggregation": {
+    "assay_level_rows": 23130,
+    "canonical_entity_subtype_task_rows": 20418,
+    "discordant_flagged_spread_gt_2": 271
+  }
+}

@@ -2,11 +2,42 @@
 import logging
 from typing import Any, Dict, Optional, Tuple
 
+import lightgbm as lgb
 import numpy as np
+import xgboost as xgb
+from sklearn.base import BaseEstimator, RegressorMixin
 
 from src.config import CONFORMAL_ALPHA
 
 logger = logging.getLogger(__name__)
+
+
+class SeedBaggedRegressor(BaseEstimator, RegressorMixin):
+    """Deterministic multi-seed bag of XGBoost or LightGBM regressors."""
+
+    def __init__(self, family: str = "xgb", params: Dict[str, Any] | None = None, seeds: tuple[int, ...] = (42, 102, 202)):
+        self.family = family
+        self.params = params or {}
+        self.seeds = seeds
+
+    def fit(self, X: np.ndarray, y: np.ndarray):
+        self.estimators_ = []
+        for s in self.seeds:
+            cfg = dict(self.params)
+            cfg["random_state"] = int(s)
+            if self.family == "xgb":
+                est = xgb.XGBRegressor(**cfg)
+            elif self.family == "lgb":
+                est = lgb.LGBMRegressor(**cfg)
+            else:
+                raise ValueError(f"Unsupported family: {self.family}")
+            est.fit(X, y)
+            self.estimators_.append(est)
+        return self
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        preds = np.vstack([np.asarray(e.predict(X), dtype=float).ravel() for e in self.estimators_])
+        return np.mean(preds, axis=0)
 
 _ZERO_RESULT: Tuple[float, float, Dict[str, float]] = (
     0.0,

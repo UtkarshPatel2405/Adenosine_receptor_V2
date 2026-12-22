@@ -1,10 +1,13 @@
-"""Deterministic 2D SMARTS pharmacophore heuristics for functional efficacy mode-of-action."""
+"""Deterministic 2D SMARTS pharmacophore motif heuristics (NOT a calibrated ML probability)."""
 from typing import Any, Dict
 
 from rdkit import Chem
 
+from src.chem_utils import canonicalize
+
 _RIBOSE_SMARTS = Chem.MolFromSmarts("C1OC(CO)C(O)C1O")
 _CARBOXAMIDE_RIBOSE = Chem.MolFromSmarts("C1OC(C(=O)N)C(O)C1O")
+_AMINOPYRIDINE_DICARBONITRILE = Chem.MolFromSmarts("N#Cc1c(N)nc(*)c(C#N)c1")
 _XANTHINE_CORE = Chem.MolFromSmarts("O=c1[#7;r6]c(=O)c2[#7;r5]c[#7;r5]c2[#7;r6]1")
 _TRIAZOLOTRIAZINE = Chem.MolFromSmarts("c1nc2ncnn2cn1")
 _TRIAZOLOPYRIMIDINE = Chem.MolFromSmarts("c1cc2ncnn2cn1")
@@ -16,93 +19,105 @@ def predict_functional_efficacy(
     primary_subtype: str,
     max_pchembl: float,
     in_domain: bool = True,
-    threshold: float = 5.0,
+    threshold: float = 6.0,
 ) -> Dict[str, Any]:
-    """Assign deterministic 2D SMARTS MoA structural hypotheses (heuristic, not an ML probability)."""
-    cutoff = max(5.0, float(threshold))
+    """Assign qualitative 2D SMARTS MoA motif hypotheses (heuristic only, never a calibrated probability)."""
+    cutoff = float(threshold)
     if not in_domain or max_pchembl < cutoff or primary_subtype not in ("A1", "A2A", "A2B", "A3"):
         return {
-            "mode_of_action": "Inactive / Non-binder",
+            "mode_of_action": "Inactive or Out of Domain (Heuristic)",
             "efficacy_class": "Non-functional",
-            "activation_probability": 0.0,
-            "signaling_pathway": "None (Predicted Inactive)",
-            "therapeutic_indication": "None (Predicted Inactive)",
+            "motif_heuristic_tier": "inactive_or_ood",
+            "is_calibrated_probability": False,
+            "is_heuristic": True,
+            "signaling_pathway": "None (Predicted Inactive or Out of Domain)",
+            "therapeutic_indication": "None (Experimental assay required)",
         }
 
-    mol = Chem.MolFromSmiles(smiles)
+    canon = canonicalize(smiles) if isinstance(smiles, str) else None
+    mol = Chem.MolFromSmiles(canon) if canon else None
     if mol is None:
         return {
             "mode_of_action": "Unknown",
             "efficacy_class": "Unknown",
-            "activation_probability": 0.0,
+            "motif_heuristic_tier": "invalid_structure",
+            "is_calibrated_probability": False,
+            "is_heuristic": True,
             "signaling_pathway": "None",
             "therapeutic_indication": "N/A",
         }
 
     has_carboxamide = mol.HasSubstructMatch(_CARBOXAMIDE_RIBOSE)
     has_ribose = has_carboxamide or mol.HasSubstructMatch(_RIBOSE_SMARTS)
+    has_non_nuc_agonist = mol.HasSubstructMatch(_AMINOPYRIDINE_DICARBONITRILE)
     has_xanthine = mol.HasSubstructMatch(_XANTHINE_CORE)
     has_triazolo = mol.HasSubstructMatch(_TRIAZOLOTRIAZINE) or mol.HasSubstructMatch(_TRIAZOLOPYRIMIDINE)
     has_quinazoline_urea = mol.HasSubstructMatch(_QUINAZOLINE_UREA)
 
     if has_carboxamide:
-        moa = "High-Efficacy Agonist (Carboxamide-Ribose Engaged)"
+        moa = "Agonist Motif Hypothesis (Carboxamide-Ribose; assay required)"
         eff_class = "Agonist"
-        heuristic_score = 0.95
+        motif_tier = "strong_agonist_motif"
     elif has_ribose:
-        moa = "Agonist / Partial Agonist (Ribose Anchor Present)"
+        moa = "Agonist / Partial Agonist Motif Hypothesis (Ribose Anchor; assay required)"
         eff_class = "Agonist"
-        heuristic_score = 0.85
+        motif_tier = "ribose_agonist_motif"
+    elif has_non_nuc_agonist:
+        moa = "Non-Nucleoside Agonist Motif Hypothesis (Aminopyridine-Dicarbonitrile; assay required)"
+        eff_class = "Agonist"
+        motif_tier = "non_nucleoside_agonist_motif"
     elif has_xanthine or has_triazolo or has_quinazoline_urea:
-        moa = "Competitive Antagonist / Inverse Agonist"
+        moa = "Antagonist Motif Hypothesis (Canonical Core; assay required)"
         eff_class = "Antagonist"
-        heuristic_score = 0.05
+        motif_tier = "canonical_antagonist_motif"
     else:
-        moa = "Unclassified Non-Canonical Scaffold (Assay Required)"
+        moa = "Unclassified Non-Canonical Scaffold (Functional Assay Required)"
         eff_class = "Unclassified"
-        heuristic_score = 0.50
+        motif_tier = "unclassified_scaffold"
 
     if primary_subtype in ("A2A", "A2B"):
         if eff_class == "Agonist":
-            pathway = "Gs-coupled -> Adenylyl Cyclase Activation -> cAMP Elevation -> Vasodilation / Anti-inflammatory"
+            pathway = "Canonical Gs-coupled hypothesis -> cAMP elevation (requires functional assay)"
             indication = (
-                "Coronary Vasodilation / Immuno-suppression"
+                "Coronary Vasodilation / Immuno-suppression hypothesis"
                 if primary_subtype == "A2A"
-                else "Tissue Protection / Anti-fibrotic"
+                else "Tissue Protection / Anti-fibrotic hypothesis"
             )
         elif eff_class == "Antagonist":
-            pathway = "Gs-blockade -> Basal cAMP Maintenance -> T-cell Activation / Striatal Modulation"
+            pathway = "Canonical Gs-blockade hypothesis -> basal cAMP maintenance (requires functional assay)"
             indication = (
-                "Immuno-Oncology Checkpoint Blockade / Parkinson's Disease"
+                "Immuno-Oncology / Parkinson's hypothesis"
                 if primary_subtype == "A2A"
-                else "Cancer Immunotherapy / Asthma Relief"
+                else "Cancer Immunotherapy / Asthma hypothesis"
             )
         else:
-            pathway = "Gs-modulatory pathway (Subtype A2A/A2B target engagement)"
-            indication = "Targeted A2A/A2B Modulation (Functional cAMP validation needed)"
+            pathway = "Gs-modulatory pathway hypothesis (functional cAMP validation required)"
+            indication = "Targeted A2A/A2B Modulation (assay required)"
     else:
         if eff_class == "Agonist":
-            pathway = "Gi/o-coupled -> Adenylyl Cyclase Inhibition -> cAMP Reduction -> Heart Rate Slowing / Analgesia"
+            pathway = "Canonical Gi/o-coupled hypothesis -> cAMP reduction (requires functional assay)"
             indication = (
-                "Anti-Arrhythmic (AV Node Delay) / Pain Relief"
+                "Anti-Arrhythmic / Analgesia hypothesis"
                 if primary_subtype == "A1"
-                else "Immuno-modulator / Rheumatoid Arthritis"
+                else "Immuno-modulator hypothesis"
             )
         elif eff_class == "Antagonist":
-            pathway = "Gi-blockade -> Adenylyl Cyclase Disinhibition -> Renoprotection / Diuresis"
+            pathway = "Canonical Gi-blockade hypothesis -> adenylyl cyclase disinhibition (requires functional assay)"
             indication = (
-                "Acute Kidney Injury Protection / Diuretic"
+                "Renoprotection / Diuresis hypothesis"
                 if primary_subtype == "A1"
-                else "Inflammatory Disease Relief"
+                else "Inflammatory Disease hypothesis"
             )
         else:
-            pathway = "Gi/o-modulatory pathway (Subtype A1/A3 target engagement)"
-            indication = "Targeted A1/A3 Modulation (Functional cAMP validation needed)"
+            pathway = "Gi/o-modulatory pathway hypothesis (functional cAMP validation required)"
+            indication = "Targeted A1/A3 Modulation (assay required)"
 
     return {
         "mode_of_action": moa,
         "efficacy_class": eff_class,
-        "activation_probability": heuristic_score,
+        "motif_heuristic_tier": motif_tier,
+        "is_calibrated_probability": False,
+        "is_heuristic": True,
         "signaling_pathway": pathway,
         "therapeutic_indication": indication,
     }

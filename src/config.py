@@ -7,11 +7,12 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.getenv("ADENOSINE_DATA_DIR", str(ROOT_DIR / "data")))
 RAW_DATA_DIR = Path(os.getenv("ADENOSINE_RAW_DATA_DIR", str(DATA_DIR / "raw")))
 PROCESSED_DATA_DIR = Path(os.getenv("ADENOSINE_PROCESSED_DATA_DIR", str(DATA_DIR / "processed")))
+CANONICAL_DATA_DIR = Path(os.getenv("ADENOSINE_CANONICAL_DATA_DIR", str(PROCESSED_DATA_DIR / "canonical")))
 STRUCTURES_DIR = Path(os.getenv("ADENOSINE_STRUCTURES_DIR", str(DATA_DIR / "structures")))
 MODELS_DIR = Path(os.getenv("ADENOSINE_MODELS_DIR", str(ROOT_DIR / "models")))
 OUTPUTS_DIR = Path(os.getenv("ADENOSINE_OUTPUTS_DIR", str(ROOT_DIR / "outputs")))
 
-APP_VERSION = "2.0.0"
+APP_VERSION = "3.0.0"
 
 SUBTYPES = ["A1", "A2A", "A2B", "A3"]
 CHEMBL_TARGETS = {
@@ -20,6 +21,31 @@ CHEMBL_TARGETS = {
     "A2B": "CHEMBL255",
     "A3": "CHEMBL256",
 }
+
+TASK_BINDING_KI_KD = "binding_ki_kd"
+TASK_FUNCTIONAL_EC50 = "functional_ec50"
+TASK_FUNCTIONAL_IC50 = "functional_ic50"
+TASK_APPARENT_BINDING_IC50 = "apparent_binding_ic50"
+
+ENDPOINT_TASK_LABELS = {
+    TASK_BINDING_KI_KD: "Equilibrium Binding (Ki/Kd)",
+    TASK_FUNCTIONAL_EC50: "Functional EC50 - direction unverified",
+    TASK_FUNCTIONAL_IC50: "Functional IC50 - direction unverified",
+    TASK_APPARENT_BINDING_IC50: "Apparent Binding Displacement IC50 (quarantined)",
+}
+MODELABLE_ENDPOINT_TASKS = [
+    TASK_BINDING_KI_KD,
+    TASK_FUNCTIONAL_EC50,
+    TASK_FUNCTIONAL_IC50,
+]
+
+P_VALUE_MIN = 3.0
+P_VALUE_MAX = 12.5
+CONFLICT_SPREAD_THRESHOLD = 2.0
+MIN_CELL_CALIB_N = 30
+MIN_CELL_TEST_N = 30
+MIN_CELL_TOTAL_N = 100
+OFFLINE_SNAPSHOT_MODE = "offline_frozen_option_a_plus"
 
 VALID_STANDARD_TYPES = {"KI", "KD"}
 VALID_FUNCTIONAL_TYPES = {"IC50", "EC50"}

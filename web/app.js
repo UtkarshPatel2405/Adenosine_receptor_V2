@@ -77,10 +77,10 @@ function setBanner(el, msg, type = "info") {
 
 function badgeClassFromText(text) {
   const s = String(text || "").toUpperCase();
-  if (s.includes("HIGH") || s.includes("OUTSIDE") || s.includes("UNFAVORABLE") || s.includes("FAIL")) {
+  if (s.includes("HIGH") || s.includes("OUTSIDE") || s.includes("ELEVATED") || s.includes("UNFAVORABLE") || s.includes("FAIL")) {
     return "badge-red";
   }
-  if (s.includes("MODERATE") || s.includes("BORDERLINE") || s.includes("MONITORED") || s.includes("UNCLASSIFIED")) {
+  if (s.includes("MODERATE") || s.includes("BORDERLINE") || s.includes("MONITORED") || s.includes("UNCLASSIFIED") || s.includes("ABSTAIN") || s.includes("UNKNOWN") || s.includes("EXPERIMENTAL")) {
     return "badge-amber";
   }
   if (s.includes("LOW") || s.includes("INSIDE") || s.includes("FAVORABLE") || s.includes("PASS") || s.includes("AGONIST") || s.includes("CLEAN")) {
@@ -240,6 +240,9 @@ function switchSubtab(name) {
   } else if (name === "shap" && state.currentPrediction) {
     const st = document.getElementById("shap-subtype-select").value || "A2A";
     loadChemicalSpaceAndShap(state.currentPrediction.smiles, st);
+    if (!state.provenanceLoaded) {
+      loadProvenance();
+    }
   } else if (name === "gpcrdb") {
     loadGpcrStructure();
   } else if (name === "provenance" && !state.provenanceLoaded) {
@@ -336,7 +339,7 @@ async function runSinglePrediction() {
 
   btn.disabled = true;
   btn.querySelector(".btn-label").textContent = "Profiling...";
-  setBanner(statusBar, "Running conformal multi-target pKi ensemble (XGBoost, LightGBM, Random Forest)...", "loading");
+  setBanner(statusBar, "Running v3 pure-modality consensus (active Ridge / XGBoost / LightGBM candidates)...", "loading");
 
   try {
     const data = await apiJson("/api/predict", {
@@ -382,24 +385,30 @@ function renderDatabaseLookupBanner(data) {
   const banner = document.getElementById("db-lookup-banner");
   const preds = data.predictions || {};
   const cons = preds.Consensus || {};
+  const ridge = preds.Ridge || {};
   const xgb = preds.XGBoost || {};
   const lgb = preds.LightGBM || {};
-  const rf = preds.RandomForest || {};
   const dbVal = data.db_value || {};
   const inDb = Boolean(data.in_database);
-  const splitLabel = data.db_status === "training" ? "Training Set" : data.db_status === "test" ? "Holdout Test Set" : "De Novo";
+  const splitLabels = {
+    train_fit: "Train-Fit",
+    train_calib: "Train-Calib",
+    test: "Untouched Test",
+    de_novo: "De Novo",
+  };
+  const splitLabel = splitLabels[data.db_status] || data.db_status || "De Novo";
 
   banner.classList.remove("hidden", "known", "de-novo");
   banner.classList.add(inDb ? "known" : "de-novo");
 
   const headerHtml = inDb
     ? `<div class="db-banner-header">
-         <div class="db-banner-title">Known Experimental pKi (Curated Ki/Kd Dataset &middot; ${escapeHtml(splitLabel)})</div>
-         <span class="badge badge-green">In Curated Dataset (${escapeHtml(splitLabel)})</span>
+         <div class="db-banner-title">Experimental Equilibrium Binding Ki/Kd Lookup (${escapeHtml(splitLabel)}) &middot; ML Consensus Shown Separately</div>
+         <span class="badge badge-amber">0/12 Decision-Grade (${escapeHtml(splitLabel)})</span>
        </div>`
     : `<div class="db-banner-header">
-         <div class="db-banner-title">De Novo Candidate (Not in Curated Ki/Kd Dataset)</div>
-         <span class="badge badge-cyan">De Novo Ensemble Inference</span>
+         <div class="db-banner-title">De Novo Candidate (Not in Canonical Binding Ki/Kd Dataset)</div>
+         <span class="badge badge-cyan">v3 ML Consensus (Experimental Only)</span>
        </div>`;
 
   const chipsHtml = SUBTYPES.map((st) => {
@@ -408,10 +417,11 @@ function renderDatabaseLookupBanner(data) {
       ? `<div class="db-chip-exp">${expVal !== null ? `Exp. pKi: ${expVal}` : "Exp. pKi: Not assayed"}</div>`
       : `<div class="db-chip-exp" style="color: var(--accent);">Consensus: ${fmtNum(cons[st], 2)}</div>`;
 
-    const rfPart = rf[st] !== undefined && rf[st] !== null ? ` | RF: ${fmtNum(rf[st], 2)}` : "";
-    const predsLine = inDb
-      ? `Ens: ${fmtNum(cons[st], 2)} | XGB: ${fmtNum(xgb[st], 2)} | LGB: ${fmtNum(lgb[st], 2)}${rfPart}`
-      : `XGB: ${fmtNum(xgb[st], 2)} | LGB: ${fmtNum(lgb[st], 2)}${rfPart}`;
+    const parts = [];
+    if (ridge[st] !== null && ridge[st] !== undefined) parts.push(`Ridge: ${fmtNum(ridge[st], 2)}`);
+    if (xgb[st] !== null && xgb[st] !== undefined) parts.push(`XGB: ${fmtNum(xgb[st], 2)}`);
+    if (lgb[st] !== null && lgb[st] !== undefined) parts.push(`LGB: ${fmtNum(lgb[st], 2)}`);
+    const predsLine = inDb ? `Ens: ${fmtNum(cons[st], 2)} | ${parts.join(" | ")}` : parts.join(" | ");
 
     return `<div class="db-chip">
       <div class="db-chip-label">Human ${st}</div>
@@ -428,6 +438,7 @@ function renderOverviewTab(data) {
   const grid = document.getElementById("subtype-cards-grid");
   const cons = (data.predictions && data.predictions.Consensus) || {};
   const ivs = (data.intervals && data.intervals.Consensus) || {};
+  const bCells = data.binding_cells || {};
   const ki = data.ki_values || {};
   const hits = new Set(data.target_hits || []);
   const dbVal = data.db_value || {};
@@ -437,10 +448,15 @@ function renderOverviewTab(data) {
     const isBest = data.best_target === st;
     const isHit = hits.has(st);
     const iv = ivs[st] || {};
+    const cell = bCells[st] || {};
     const kiInfo = ki[st] || {};
+    const adSt = (data.applicability_domain_by_subtype && data.applicability_domain_by_subtype[st]) || {};
+    const claimShort = String(cell.calibration_claim || "").includes("empirical")
+      ? "Empirical 90% CI"
+      : "Marginal 90% CI";
     const badge = isHit
       ? `<span class="badge badge-green">${isBest ? "Primary Hit" : "Hit"}</span>`
-      : `<span class="badge">Below Cutoff</span>`;
+      : `<span class="badge badge-amber">${adSt.in_domain === false ? "Outside AD" : "Below Cutoff"}</span>`;
 
     const expHtml =
       inDb && dbVal[st] !== null && dbVal[st] !== undefined
@@ -454,7 +470,8 @@ function renderOverviewTab(data) {
       </div>
       <div class="subtype-pki">${fmtNum(cons[st], 2)}</div>
       <div class="subtype-ki">Ki: ${escapeHtml(kiInfo.display || "N/A")}</div>
-      <div class="subtype-ci">90% MAPIE CI: [${fmtNum(iv.lower, 2)}, ${fmtNum(iv.upper, 2)}] (w=${fmtNum(iv.width, 2)})</div>
+      <div class="subtype-ci">${claimShort}: [${fmtNum(iv.lower, 2)}, ${fmtNum(iv.upper, 2)}] (w=${fmtNum(iv.width, 2)})</div>
+      <div class="subtype-ci">Sim: ${fmtNum(adSt.tanimoto_max, 3)} | Dist scale: ${cell.distance_scaling_active ? "Active" : "Off"}</div>
       ${expHtml}
     </div>`;
   }).join("");
@@ -465,19 +482,28 @@ function renderOverviewTab(data) {
   adBadge.className = `badge ${badgeClassFromText(ad.status)}`;
 
   const violations = ad.property_violations || ad.violations || [];
+  const adMap = data.applicability_domain_by_subtype || {};
+  const adPerSubtype = SUBTYPES.map((st) => {
+    const a = adMap[st] || {};
+    return `${st}: ${a.in_domain ? "In" : "Out"} (${fmtNum(a.tanimoto_max, 3)})`;
+  }).join(" | ");
   document.getElementById("ad-card-body").innerHTML = `
     <div class="kv-list">
       <div class="kv-row">
-        <span class="kv-key">Max Training Tanimoto</span>
-        <span class="kv-val mono">${fmtNum(ad.tanimoto_max, 3)}</span>
+        <span class="kv-key">Per-Subtype AD (train_fit)</span>
+        <span class="kv-val mono">${escapeHtml(adPerSubtype)}</span>
       </div>
       <div class="kv-row">
-        <span class="kv-key">Reference Fingerprint Set</span>
-        <span class="kv-val">${escapeHtml(ad.reference_source || "train_fps.pkl")}</span>
+        <span class="kv-key">Primary Max Tanimoto</span>
+        <span class="kv-val mono">${fmtNum(ad.tanimoto_max, 3)}</span>
       </div>
       <div class="kv-row">
         <span class="kv-key">In Applicability Domain</span>
         <span class="kv-val">${escapeHtml(ad.in_domain_label || (ad.in_domain ? "Yes" : "No (Extrapolation Warning)"))}</span>
+      </div>
+      <div class="kv-row">
+        <span class="kv-key">AD Calibration Caveat</span>
+        <span class="kv-val">${escapeHtml(ad.ad_calibration_caveat || "Thresholds calibrated on train_calib; move to train_fit OOF in v4.")}</span>
       </div>
       <div class="kv-row">
         <span class="kv-key">Property Gate Violations</span>
@@ -493,11 +519,15 @@ function renderOverviewTab(data) {
         <span class="kv-val mono">${escapeHtml(data.smiles)}</span>
       </div>
       <div class="kv-row">
-        <span class="kv-key">Primary Predicted Target</span>
-        <span class="kv-val">${data.best_target && SUBTYPES.includes(data.best_target) ? `Human ${escapeHtml(data.best_target)}` : escapeHtml(data.best_target || "None (Inactive across all subtypes)")}</span>
+        <span class="kv-key">Run ID / Schema</span>
+        <span class="kv-val mono">${escapeHtml(data.run_id || "N/A")} (v${escapeHtml(data.api_schema_version || "3.0.0")})</span>
       </div>
       <div class="kv-row">
-        <span class="kv-key">Hits (&ge; ${fmtNum(data.threshold, 1)} pKi)</span>
+        <span class="kv-key">Primary Predicted Target</span>
+        <span class="kv-val">${data.best_target && SUBTYPES.includes(data.best_target) ? `Human ${escapeHtml(data.best_target)}` : escapeHtml(data.best_target || "None (Inactive / Outside AD)")}</span>
+      </div>
+      <div class="kv-row">
+        <span class="kv-key">Hits (&ge; ${fmtNum(data.threshold, 1)} pKi &amp; In-AD)</span>
         <span class="kv-val">${(data.target_hits && data.target_hits.length) ? escapeHtml(data.target_hits.join(", ")) : "None"}</span>
       </div>
       <div class="kv-row">
@@ -508,10 +538,10 @@ function renderOverviewTab(data) {
 
   const tbody = document.querySelector("#model-comparison-table tbody");
   const modelRows = [
-    { label: "Ensemble Mean (Consensus)", key: "Consensus", highlight: true },
-    { label: "XGBoost (Conformal)", key: "XGBoost" },
-    { label: "LightGBM (Conformal)", key: "LightGBM" },
-    { label: "Random Forest (Conformal)", key: "RandomForest" },
+    { label: "Consensus (Experimental, Not Decision-Grade)", key: "Consensus", highlight: true },
+    { label: "Ridge (Linear Baseline Candidate)", key: "Ridge" },
+    { label: "XGBoost (Active Where Weight > 0)", key: "XGBoost" },
+    { label: "LightGBM (Active Where Weight > 0)", key: "LightGBM" },
   ];
 
   let rowsHtml = modelRows
@@ -519,12 +549,13 @@ function renderOverviewTab(data) {
       const mPreds = (data.predictions && data.predictions[m.key]) || null;
       const mIvs = (data.intervals && data.intervals[m.key]) || {};
       const cells = SUBTYPES.map((st) => {
-        if (!mPreds || mPreds[st] === undefined || mPreds[st] === null) {
-          return `<td class="mono muted-note">N/A</td>`;
+        const val = mPreds ? mPreds[st] : null;
+        if (val === undefined || val === null) {
+          return `<td class="mono muted-note">-- (0.0 wt)</td>`;
         }
-        const iv = mIvs[st];
+        const iv = m.key === "Consensus" ? mIvs[st] : null;
         const ciStr = iv ? ` <span class="muted-note">[${fmtNum(iv.lower, 2)}, ${fmtNum(iv.upper, 2)}]</span>` : "";
-        return `<td class="mono">${m.highlight ? `<strong>${fmtNum(mPreds[st], 3)}</strong>` : fmtNum(mPreds[st], 3)}${ciStr}</td>`;
+        return `<td class="mono">${m.highlight ? `<strong>${fmtNum(val, 3)}</strong>` : fmtNum(val, 3)}${ciStr}</td>`;
       }).join("");
       return `<tr><td>${m.highlight ? `<strong>${m.label}</strong>` : m.label}</td>${cells}</tr>`;
     })
@@ -535,45 +566,41 @@ function renderOverviewTab(data) {
       const v = dbVal[st];
       return `<td class="mono" style="color: var(--green); font-weight: 700;">${v !== null && v !== undefined ? fmtNum(v, 2) : "--"}</td>`;
     }).join("");
-    rowsHtml = `<tr><td><strong style="color: var(--green);">Known Experimental pKi (${escapeHtml(data.db_status)})</strong></td>${expCells}</tr>` + rowsHtml;
+    rowsHtml = `<tr><td><strong style="color: var(--green);">Experimental Binding pKi (${escapeHtml(data.db_status)})</strong></td>${expCells}</tr>` + rowsHtml;
   }
 
   tbody.innerHTML = rowsHtml;
 
-  const funcTbody = document.querySelector("#functional-comparison-table tbody");
-  if (funcTbody) {
-    const fa = data.functional_activity || {};
-    const fPredsMap = fa.predictions || {};
-    const fIvsMap = fa.intervals || {};
-    const fDbVal = fa.db_value || {};
-    const fInDb = Boolean(fa.in_database);
+  const renderFuncTable = (tableId, taskKey) => {
+    const ft = document.querySelector(`#${tableId} tbody`);
+    if (!ft) return;
+    const taskObj = (data.functional_endpoints && data.functional_endpoints[taskKey]) || {};
+    const cellsMap = taskObj.cells || {};
+    ft.innerHTML = SUBTYPES.map((st) => {
+      const c = cellsMap[st] || { abstained: true, status: "abstain_insufficient_validated_data", reason: "missing" };
+      if (c.abstained) {
+        return `<tr>
+          <td><strong>Human ${st}</strong></td>
+          <td><span class="badge badge-amber">${escapeHtml(c.status)}</span></td>
+          <td class="muted-note">Abstained (excluded from ranking)</td>
+          <td class="muted-note">${escapeHtml(c.reason || "insufficient_validated_data")}</td>
+          <td class="muted-note">${escapeHtml(c.confidence_tier || "N/A")}</td>
+        </tr>`;
+      }
+      const iv = c.interval_90 || {};
+      const adF = c.applicability_domain || {};
+      return `<tr>
+        <td><strong>Human ${st}</strong></td>
+        <td><span class="badge badge-amber">Experimental (Direction Unverified)</span></td>
+        <td class="mono"><strong>${fmtNum(c.prediction, 3)}</strong></td>
+        <td class="mono">[${fmtNum(iv.lower, 2)}, ${fmtNum(iv.upper, 2)}] (w=${fmtNum(iv.width, 2)})</td>
+        <td class="muted-note">${escapeHtml(c.confidence_tier || "N/A")} | AD: ${adF.in_domain ? "In" : "Out"} (${fmtNum(adF.tanimoto_max, 3)})</td>
+      </tr>`;
+    }).join("");
+  };
 
-    let funcRowsHtml = modelRows
-      .map((m) => {
-        const mPreds = fPredsMap[m.key] || null;
-        const mIvs = fIvsMap[m.key] || {};
-        const cells = SUBTYPES.map((st) => {
-          if (!mPreds || mPreds[st] === undefined || mPreds[st] === null) {
-            return `<td class="mono muted-note">N/A</td>`;
-          }
-          const iv = mIvs[st];
-          const ciStr = iv ? ` <span class="muted-note">[${fmtNum(iv.lower, 2)}, ${fmtNum(iv.upper, 2)}]</span>` : "";
-          return `<td class="mono">${m.highlight ? `<strong>${fmtNum(mPreds[st], 3)}</strong>` : fmtNum(mPreds[st], 3)}${ciStr}</td>`;
-        }).join("");
-        return `<tr><td>${m.highlight ? `<strong>${m.label}</strong>` : m.label}</td>${cells}</tr>`;
-      })
-      .join("");
-
-    if (fInDb) {
-      const fExpCells = SUBTYPES.map((st) => {
-        const v = fDbVal[st];
-        return `<td class="mono" style="color: var(--accent); font-weight: 700;">${v !== null && v !== undefined ? fmtNum(v, 2) : "--"}</td>`;
-      }).join("");
-      funcRowsHtml = `<tr><td><strong style="color: var(--accent);">Known Experimental pIC50/pEC50 (${escapeHtml(fa.db_status)})</strong></td>${fExpCells}</tr>` + funcRowsHtml;
-    }
-
-    funcTbody.innerHTML = funcRowsHtml;
-  }
+  renderFuncTable("functional-ec50-table", "functional_ec50");
+  renderFuncTable("functional-ic50-table", "functional_ic50");
 }
 
 
@@ -688,7 +715,11 @@ function renderSelectivityTab(data) {
   const ivs = (data.intervals && data.intervals.Consensus) || {};
   const ki = data.ki_values || {};
 
-  document.getElementById("selectivity-class-badge").textContent = spec.classification || "N/A";
+  const selBadge = document.getElementById("selectivity-class-badge");
+  selBadge.textContent = spec.classification || "N/A";
+  if (spec.interval_calibration_note) {
+    selBadge.title = spec.interval_calibration_note;
+  }
 
   const rankBody = document.querySelector("#selectivity-rank-table tbody");
   const ranked = spec.rank_hierarchy || SUBTYPES;
@@ -696,12 +727,14 @@ function renderSelectivityTab(data) {
     .map((st, i) => {
       const iv = ivs[st] || {};
       const kInfo = ki[st] || {};
+      const claimRaw = String((spec.calibration_claims_by_subtype && spec.calibration_claims_by_subtype[st]) || iv.claim_scope || "");
+      const claimShort = claimRaw.includes("empirical") ? "Empirical only (not conformal)" : "Marginal only (tail <85%)";
       return `<tr>
         <td class="mono">#${i + 1}</td>
         <td><strong>Human ${st}</strong></td>
         <td class="mono">${fmtNum(cons[st], 3)}</td>
         <td class="mono">${escapeHtml(kInfo.display || "N/A")}</td>
-        <td class="mono">[${fmtNum(iv.lower, 2)}, ${fmtNum(iv.upper, 2)}]</td>
+        <td class="mono">[${fmtNum(iv.lower, 2)}, ${fmtNum(iv.upper, 2)}] <span class="muted-note">(${claimShort})</span></td>
       </tr>`;
     })
     .join("");
@@ -1091,15 +1124,15 @@ async function loadProvenance() {
   try {
     const prov = await apiJson("/api/provenance");
     state.provenanceLoaded = true;
-    document.getElementById("prov-schema-badge").textContent = prov.schema || "adeno-manifest/v2";
+    document.getElementById("prov-schema-badge").textContent = prov.schema || "adeno-provenance/v3";
 
     const kpis = [
-      ["Training Run ID", prov.training_run_id || prov.run_id || "N/A"],
-      ["Platform Version", `v${prov.version || prov.app_version || "2.0.0"}`],
-      ["Trained At", prov.trained_at || prov.timestamp || "N/A"],
-      ["Training Molecules", prov.train_records ?? "N/A"],
-      ["Data Fingerprint", prov.data_fingerprint || "N/A"],
-      ["Model Fingerprint", prov.model_fingerprint || "N/A"],
+      ["Run ID", prov.run_id || "N/A"],
+      ["Platform Version", `v${prov.version || prov.app_version || "3.0.0"}`],
+      ["Snapshot Mode", prov.snapshot_mode || "offline_frozen_option_a_plus"],
+      ["Git Commit", (prov.git && prov.git.commit) ? prov.git.commit.slice(0, 12) : "N/A"],
+      ["Split SHA-256", prov.split_manifest_sha256 ? prov.split_manifest_sha256.slice(0, 16) : "N/A"],
+      ["Hashed Artifacts", Object.keys(prov.artifact_sha256 || prov.artifacts || {}).length],
     ];
 
     document.getElementById("provenance-summary-grid").innerHTML = kpis
@@ -1112,17 +1145,17 @@ async function loadProvenance() {
       .join("");
 
     const rows = [];
-    for (const [k, v] of Object.entries(prov.data_hashes || {})) {
-      rows.push(["Processed Data", k, v || "Missing"]);
+    for (const [k, v] of Object.entries(prov.raw_snapshot_hashes || {})) {
+      rows.push(["Raw Immutable Snapshot", k, String(v || "").slice(0, 16)]);
     }
-    for (const [k, v] of Object.entries(prov.model_hashes || {})) {
-      rows.push(["Production Model", k, v || "Missing"]);
+    for (const [k, v] of Object.entries(prov.artifact_sha256 || prov.artifacts || {})) {
+      rows.push(["v3 Artifact", k, String(v || "").slice(0, 16)]);
     }
 
     document.querySelector("#provenance-hashes-table tbody").innerHTML = rows
       .map(
         ([cat, path, hash]) => `<tr>
-          <td><span class="badge ${cat === "Processed Data" ? "badge-cyan" : "badge-green"}">${cat}</span></td>
+          <td><span class="badge ${cat.includes("Raw") ? "badge-cyan" : "badge-green"}">${cat}</span></td>
           <td class="mono">${escapeHtml(path)}</td>
           <td class="mono">${escapeHtml(hash)}</td>
         </tr>`
@@ -1328,13 +1361,14 @@ function exportBatchCsv() {
 function bindBenchmarkFilters() {
   document.getElementById("parity-subtype-filter").addEventListener("change", renderParityAndResiduals);
   document.getElementById("parity-model-filter").addEventListener("change", renderParityAndResiduals);
-  document.getElementById("global-shap-subtype").addEventListener("change", renderGlobalShapChart);
+  const gShapEl = document.getElementById("global-shap-subtype");
+  if (gShapEl) gShapEl.addEventListener("change", renderGlobalShapChart);
   document.getElementById("yrand-subtype").addEventListener("change", renderYRandChart);
 }
 
 async function loadBenchmarks() {
   const statusBar = document.getElementById("bench-status-bar");
-  setBanner(statusBar, "Loading empirical holdout evaluation metrics, diagnostics, SHAP, and Y-randomization controls...", "loading");
+  setBanner(statusBar, "Loading v3 evaluation metrics, canonical endpoint summary, open blockers, and XGBoost Y-randomization...", "loading");
 
   try {
     const data = await apiJson("/api/benchmarks");
@@ -1345,9 +1379,8 @@ async function loadBenchmarks() {
 
     renderBenchmarkKpisAndTables(data);
     renderParityAndResiduals();
-    renderCalibrationQuartiles(data);
+    renderOpenBlockers(data);
     renderDatasetDiagnostics(data);
-    renderGlobalShapChart();
     renderYRandChart();
   } catch (err) {
     setBanner(statusBar, `Failed to load benchmarks: ${err.message}`, "error");
@@ -1355,66 +1388,72 @@ async function loadBenchmarks() {
 }
 
 function renderBenchmarkKpisAndTables(data) {
-  const ev = data.evaluation_report || {};
-  const ov = ev.overall || {};
-  const per = ev.per_subtype || {};
+  const ev = data.evaluation_report_v3 || {};
+  const macro = ev.binding_ki_kd_macro_average_secondary || {};
+  const bCells = (ev.cells && ev.cells.binding_ki_kd) || {};
+  const p4 = data.phase4_audit || {};
 
   const kpis = [
-    ["Consensus R2", fmtNum(metricPick(ov, "r2", "model_r2"), 3), `Test N = ${ev.n_test ?? "N/A"}`],
-    ["Spearman rho", fmtNum(ov.spearman_rho, 3), "Rank-order correlation"],
-    ["Consensus MAE", fmtNum(metricPick(ov, "mae", "model_mae"), 3), "pKi units"],
-    ["Consensus RMSE", fmtNum(metricPick(ov, "rmse", "model_rmse"), 3), "pKi units"],
-    ["90% MAPIE Coverage", fmtPct(ov.conformal_coverage_90, 1), "Target nominal: 90.0%"],
-    ["Mean CI Width", fmtNum(ov.mean_interval_width, 2), "pKi interval span"],
+    ["Macro R2 (Secondary*)", fmtNum(macro.mean_r2, 3), "*Overlapping molecules across subtypes"],
+    ["Macro MAE (Secondary*)", fmtNum(macro.mean_mae, 3), "pKi units"],
+    ["Macro 5-NN R2", fmtNum(macro.mean_5nn_r2, 3), "Chiral Morgan Tanimoto baseline"],
+    ["Macro 90% Cov. (Marg.)", fmtPct(macro.mean_coverage_90, 1), `Mean width: ${fmtNum(macro.mean_width, 2)}`],
+    ["Decision-Grade Cells", "0 / 12", "Open tail & recal blockers"],
+    ["Independent Audit", p4.n_checks ? `${p4.n_passed}/${p4.n_checks} PASS` : "N/A", `Run: ${(ev.run_id || "N/A").slice(0, 18)}`],
   ];
 
   document.getElementById("bench-kpi-grid").innerHTML = kpis
     .map(
       ([label, val, sub]) => `<div class="kpi-card">
-        <div class="kpi-label">${label}</div>
-        <div class="kpi-value">${val}</div>
-        <div class="kpi-sub">${sub}</div>
+        <div class="kpi-label">${escapeHtml(label)}</div>
+        <div class="kpi-value">${escapeHtml(val)}</div>
+        <div class="kpi-sub">${escapeHtml(sub)}</div>
       </div>`
     )
     .join("");
 
   const tbody = document.querySelector("#bench-subtype-table tbody");
   tbody.innerHTML = SUBTYPES.map((st) => {
-    const m = per[st] || {};
+    const c = bCells[st] || {};
+    const m = c.test_metrics_v3 || {};
+    const ci = (c.test_cluster_bootstrap_95ci && c.test_cluster_bootstrap_95ci.r2) || [];
+    const nn5 = (c.baselines && c.baselines.nn5_chiral_tanimoto) || {};
+    const p5 = c.paired_vs_5nn_cluster_bootstrap || {};
+    const claimShort = String(c.calibration_claim || "").includes("empirical")
+      ? "Empirical only (not conformal)"
+      : "Marginal only (tail >=7.5: 81.7%)";
+    const isInconclusive = p5.p_model_not_better_r2 !== undefined && p5.p_model_not_better_r2 !== null && p5.p_model_not_better_r2 >= 0.05;
+    const dStr = p5.delta_r2 !== undefined && p5.delta_r2 !== null
+      ? `${p5.delta_r2 >= 0 ? "+" : ""}${fmtNum(p5.delta_r2, 3)} (p=${fmtNum(p5.p_model_not_better_r2, 3)}${isInconclusive ? ", inconclusive" : ""})`
+      : "N/A";
+    const ciStr = ci.length === 2 ? ` [${fmtNum(ci[0], 2)}, ${fmtNum(ci[1], 2)}]` : "";
     return `<tr>
       <td><strong>Human ${st}</strong></td>
-      <td class="mono">${m.n_test ?? "N/A"}</td>
-      <td class="mono"><strong>${fmtNum(metricPick(m, "r2", "model_r2"), 3)}</strong></td>
+      <td class="mono">${c.n_test ?? "N/A"}</td>
+      <td class="mono"><strong>${fmtNum(m.r2, 3)}</strong>${ciStr}</td>
       <td class="mono">${fmtNum(m.spearman_rho, 3)}</td>
-      <td class="mono">${fmtNum(metricPick(m, "mae", "model_mae"), 3)}</td>
-      <td class="mono">${fmtNum(metricPick(m, "rmse", "model_rmse"), 3)}</td>
-      <td class="mono">${fmtNum(m.xgb_r2, 3)}</td>
-      <td class="mono">${fmtNum(m.lgb_r2, 3)}</td>
-      <td class="mono">${fmtNum(m.rf_r2, 3)}</td>
-      <td class="mono">${fmtNum(m.baseline_r2, 3)}</td>
-      <td class="mono">${fmtPct(m.conformal_coverage_90, 1)}</td>
+      <td class="mono">${fmtNum(m.mae, 3)}</td>
+      <td class="mono">${fmtNum(nn5.r2, 3)}</td>
+      <td class="mono">${dStr}</td>
+      <td class="mono">${fmtPct(m.coverage_90, 1)} (${fmtNum(m.mean_width, 2)})</td>
+      <td><span class="badge badge-amber">${escapeHtml(claimShort)}</span></td>
     </tr>`;
   }).join("");
 
   const traces = [
-    { name: "Consensus", x: SUBTYPES, y: SUBTYPES.map((st) => metricPick(per[st], "r2", "model_r2")), type: "bar", marker: { color: "#38bdf8" } },
-    { name: "XGBoost", x: SUBTYPES, y: SUBTYPES.map((st) => (per[st] || {}).xgb_r2), type: "bar", marker: { color: "#4ade80" } },
-    { name: "LightGBM", x: SUBTYPES, y: SUBTYPES.map((st) => (per[st] || {}).lgb_r2), type: "bar", marker: { color: "#fbbf24" } },
+    { name: "v3 Consensus", x: SUBTYPES, y: SUBTYPES.map((st) => ((bCells[st] || {}).test_metrics_v3 || {}).r2), type: "bar", marker: { color: "#38bdf8" } },
+    { name: "5-NN Chiral Tanimoto", x: SUBTYPES, y: SUBTYPES.map((st) => (((bCells[st] || {}).baselines || {}).nn5_chiral_tanimoto || {}).r2), type: "bar", marker: { color: "#64748b" } },
   ];
-  if (SUBTYPES.some((st) => per[st] && per[st].rf_r2 !== undefined && per[st].rf_r2 !== null)) {
-    traces.push({ name: "Random Forest", x: SUBTYPES, y: SUBTYPES.map((st) => (per[st] || {}).rf_r2), type: "bar", marker: { color: "#a78bfa" } });
-  }
-  traces.push({ name: "Dummy Baseline", x: SUBTYPES, y: SUBTYPES.map((st) => (per[st] || {}).baseline_r2), type: "bar", marker: { color: "#64748b" } });
 
   renderPlotlyOrFallback("bench-r2-bar-chart", traces, {
     barmode: "group",
-    yaxis: { title: "Holdout R2", gridcolor: "#334155", zerolinecolor: "#94a3b8" },
+    yaxis: { title: "Untouched Test R2", gridcolor: "#334155", zerolinecolor: "#94a3b8" },
     legend: { orientation: "h", y: 1.12, x: 0.5, xanchor: "center" },
   });
 }
 
 function renderParityAndResiduals() {
-  const rows = (state.benchmarksData && state.benchmarksData.holdout_predictions) || [];
+  const rows = (state.benchmarksData && state.benchmarksData.holdout_predictions_v3) || [];
   const subFilter = document.getElementById("parity-subtype-filter").value;
   const modelKey = document.getElementById("parity-model-filter").value;
 
@@ -1424,7 +1463,7 @@ function renderParityAndResiduals() {
   });
 
   if (!filtered.length) {
-    document.getElementById("bench-parity-chart").innerHTML = `<div class="chart-fallback">No holdout predictions available for the selected model/subtype.</div>`;
+    document.getElementById("bench-parity-chart").innerHTML = `<div class="chart-fallback">No holdout predictions available for the selected filter.</div>`;
     document.getElementById("bench-residual-chart").innerHTML = `<div class="chart-fallback">No residuals available.</div>`;
     return;
   }
@@ -1445,7 +1484,7 @@ function renderParityAndResiduals() {
         y: yPred,
         text: filtered.map((r) => `${r.subtype} | ${r.smiles}`),
         marker: { color: "#38bdf8", size: 5, opacity: 0.55 },
-        name: "Holdout Compounds",
+        name: "Untouched Test Compounds",
         hovertemplate: "%{text}<br>True: %{x:.2f}<br>Pred: %{y:.2f}<extra></extra>",
       },
       {
@@ -1458,7 +1497,7 @@ function renderParityAndResiduals() {
       },
     ],
     {
-      title: { text: `Holdout Parity (n=${filtered.length})`, font: { size: 13 } },
+      title: { text: `v3 Holdout Parity (n=${filtered.length})`, font: { size: 13 } },
       xaxis: { title: "Experimental pKi (y_true)", gridcolor: "#334155" },
       yaxis: { title: "Predicted pKi", gridcolor: "#334155" },
       legend: { orientation: "h", y: -0.2, x: 0.5, xanchor: "center" },
@@ -1477,138 +1516,70 @@ function renderParityAndResiduals() {
       },
     ],
     {
-      title: { text: "Holdout Residual Distribution (y_pred - y_true)", font: { size: 13 } },
+      title: { text: "Residual Distribution (y_pred - y_true)", font: { size: 13 } },
       xaxis: { title: "Prediction Residual (pKi)", gridcolor: "#334155", zeroline: true, zerolinecolor: "#f87171" },
       yaxis: { title: "Compound Count", gridcolor: "#334155" },
     }
   );
 }
 
-function renderCalibrationQuartiles(data) {
-  const ov = (data.evaluation_report && data.evaluation_report.overall) || {};
-  const quartiles = ov.calibration_quartiles || [];
-  const tbody = document.querySelector("#bench-calibration-table tbody");
-
-  if (!quartiles.length) {
-    tbody.innerHTML = `<tr><td colspan="5" class="muted-note">No calibration quartile data available.</td></tr>`;
+function renderOpenBlockers(data) {
+  const el = document.getElementById("bench-blockers-list");
+  if (!el) return;
+  const blockers = ((data.evaluation_report_v3 || {}).open_blockers) || [];
+  if (!blockers.length) {
+    el.innerHTML = `<div class="muted-note">No blockers reported.</div>`;
     return;
   }
-
-  tbody.innerHTML = quartiles
-    .map(
-      (q) => `<tr>
-        <td><strong>Q${q.bin}</strong></td>
-        <td class="mono">${q.n}</td>
-        <td class="mono">${fmtNum(q.std_mean, 3)}</td>
-        <td class="mono">${fmtNum(q.mae_mean, 3)}</td>
-        <td class="mono">${fmtPct(q.coverage_90, 1)}</td>
-      </tr>`
-    )
-    .join("");
-
-  renderPlotlyOrFallback(
-    "bench-calibration-chart",
-    [
-      {
-        type: "bar",
-        name: "Empirical MAE (pKi)",
-        x: quartiles.map((q) => `Q${q.bin}`),
-        y: quartiles.map((q) => q.mae_mean),
-        marker: { color: "#fbbf24" },
-      },
-      {
-        type: "scatter",
-        mode: "lines+markers",
-        name: "90% Coverage",
-        yaxis: "y2",
-        x: quartiles.map((q) => `Q${q.bin}`),
-        y: quartiles.map((q) => q.coverage_90),
-        line: { color: "#4ade80", width: 2.5 },
-        marker: { size: 8 },
-      },
-    ],
-    {
-      margin: { l: 50, r: 55, t: 24, b: 40 },
-      yaxis: { title: "MAE (pKi)", gridcolor: "#334155" },
-      yaxis2: { title: "Coverage", overlaying: "y", side: "right", range: [0.5, 1.05], tickformat: ".0%" },
-      legend: { orientation: "h", y: 1.15, x: 0.5, xanchor: "center" },
-    }
-  );
+  el.innerHTML = `<ul class="guide-list">${blockers.map((b) => `<li>${escapeHtml(b)}</li>`).join("")}</ul>`;
 }
 
 function renderDatasetDiagnostics(data) {
-  const diag = data.dataset_diagnostics;
-  if (!diag) return;
+  const es = data.endpoint_summary || {};
+  const fa = data.filter_audit || {};
+  const cc = fa.conservation_check || {};
+  const evCells = ((data.evaluation_report_v3 || {}).cells) || {};
 
-  const stBreakdown = diag.standard_type_breakdown || {};
-  const breakdownStr = Object.entries(stBreakdown)
-    .map(([k, v]) => `${k}: ${Number(v).toLocaleString()}`)
-    .join(" | ");
-  document.getElementById("diag-assay-breakdown").textContent = breakdownStr || "Assay breakdown";
+  document.getElementById("diag-assay-breakdown").textContent =
+    `Raw: ${Number(cc.sum || 0).toLocaleString()} rows -> exact conservation: ${cc.exact_match ? "YES" : "NO"} (exact=${cc.exact_raw || 0}, censored=${cc.censored_raw || 0}, quarantined=${cc.quarantined_raw || 0})`;
 
-  const scaff = diag.scaffold_diversity || {};
-  const pstats = diag.pchembl_stats || {};
   const kpis = [
-    ["Total Curated Records", Number(diag.n_records_total || 0).toLocaleString()],
-    ["Unique Molecules", Number(diag.n_unique_molecules || 0).toLocaleString()],
-    ["Multi-Subtype Molecules", Number(diag.n_multi_subtype_molecules || 0).toLocaleString()],
-    ["Murcko Scaffolds", Number(scaff.n_unique_scaffolds || 0).toLocaleString()],
-    ["Scaffold Diversity", fmtNum(scaff.diversity_ratio, 3)],
-    ["Mean / Median pKi", `${fmtNum(pstats.mean, 2)} / ${fmtNum(pstats.median, 2)}`],
+    ["Canonical Rows", Number(es.total_canonical_rows || 0).toLocaleString()],
+    ["Unique Entities", Number(es.total_unique_entities || 0).toLocaleString()],
+    ["Murcko Scaffolds", Number(es.total_unique_scaffolds || 0).toLocaleString()],
+    ["Unique InChIKey14", Number(es.total_unique_inchikey14 || 0).toLocaleString()],
+    ["Snapshot Mode", es.snapshot_mode || "offline_frozen_option_a_plus"],
   ];
 
   document.getElementById("diag-kpi-grid").innerHTML = kpis
-    .map(([l, v]) => `<div class="kpi-card"><div class="kpi-label">${l}</div><div class="kpi-value" style="font-size:19px;">${v}</div></div>`)
+    .map(([l, v]) => `<div class="kpi-card"><div class="kpi-label">${escapeHtml(l)}</div><div class="kpi-value" style="font-size:17px;">${escapeHtml(v)}</div></div>`)
     .join("");
 
-  const per = diag.per_subtype || {};
-  document.querySelector("#diag-subtype-table tbody").innerHTML = SUBTYPES.map((st) => {
-    const d = per[st] || {};
-    return `<tr>
-      <td><strong>Human ${st}</strong></td>
-      <td class="mono">${Number(d.n_records || 0).toLocaleString()}</td>
-      <td class="mono">${fmtNum(d.pchembl_min, 2)}</td>
-      <td class="mono">${fmtNum(d.pchembl_median, 2)}</td>
-      <td class="mono">${fmtNum(d.pchembl_mean, 2)}</td>
-      <td class="mono">${fmtNum(d.pchembl_max, 2)}</td>
-      <td class="mono">${Number(d.n_weak_or_inactive_lt6 || 0).toLocaleString()}</td>
-    </tr>`;
-  }).join("");
+  const rows = [];
+  for (const [task, subs] of Object.entries(es.cells || {})) {
+    for (const st of SUBTYPES) {
+      const d = subs[st];
+      if (!d) continue;
+      const tier = (evCells[task] && evCells[task][st] && evCells[task][st].readiness_tier) || d.modeling_eligibility || "N/A";
+      rows.push(`<tr>
+        <td><strong>${escapeHtml(d.label || task)}</strong></td>
+        <td>${escapeHtml(st)}</td>
+        <td class="mono">${Number(d.n_entities || 0).toLocaleString()}</td>
+        <td class="mono">${Number(d.n_scaffolds || 0).toLocaleString()}</td>
+        <td class="mono">${fmtNum(d.pct_confidence_verified_all, 1)}%</td>
+        <td><span class="badge ${badgeClassFromText(tier)}">${escapeHtml(tier)}</span></td>
+      </tr>`);
+    }
+  }
+  document.querySelector("#diag-subtype-table tbody").innerHTML = rows.join("");
 }
 
 function renderGlobalShapChart() {
-  const shap = state.benchmarksData && state.benchmarksData.shap_summary;
-  const st = document.getElementById("global-shap-subtype").value;
-  const sub = shap && shap.per_subtype && shap.per_subtype[st];
-
-  if (!sub || !sub.top_features || !sub.top_features.length) {
-    document.getElementById("bench-global-shap-chart").innerHTML = `<div class="chart-fallback">Global TreeSHAP summary not available for ${st}.</div>`;
-    return;
-  }
-
-  const feats = [...sub.top_features].slice(0, 12).reverse();
-  renderPlotlyOrFallback(
-    "bench-global-shap-chart",
-    [
-      {
-        type: "bar",
-        orientation: "h",
-        y: feats.map((f) => f.feature),
-        x: feats.map((f) => f.mean_abs_shap),
-        marker: { color: "#38bdf8" },
-        hovertemplate: "%{y}<br>Mean |SHAP|: %{x:.4f}<extra></extra>",
-      },
-    ],
-    {
-      margin: { l: 145, r: 20, t: 20, b: 45 },
-      xaxis: { title: "Mean |SHAP| (pKi impact)", gridcolor: "#334155" },
-      yaxis: { automargin: true },
-    }
-  );
+  return;
 }
 
 function renderYRandChart() {
-  const yr = state.benchmarksData && state.benchmarksData.y_randomization_summary;
+  const yr = state.benchmarksData && state.benchmarksData.y_randomization_v3;
   const st = document.getElementById("yrand-subtype").value;
   const sub = yr && yr.per_subtype && yr.per_subtype[st];
 
@@ -1623,15 +1594,15 @@ function renderYRandChart() {
       {
         type: "histogram",
         x: sub.shuffled_r2_scores,
-        nbinsx: 12,
+        nbinsx: 15,
         marker: { color: "#64748b", line: { color: "#0f172a", width: 1 } },
         name: "Shuffled Null R2",
       },
     ],
     {
       margin: { l: 50, r: 24, t: 28, b: 45 },
-      xaxis: { title: "Holdout R2", range: [Math.min(-0.25, ...sub.shuffled_r2_scores) - 0.05, Math.max(0.75, sub.real_r2 + 0.08)], gridcolor: "#334155" },
-      yaxis: { title: "Null Folds", gridcolor: "#334155" },
+      xaxis: { title: "Holdout R2 (Matched XGBoost Baseline Only)", range: [Math.min(-0.30, ...sub.shuffled_r2_scores) - 0.05, Math.max(0.75, sub.real_r2 + 0.08)], gridcolor: "#334155" },
+      yaxis: { title: "Null Permutations (n=100)", gridcolor: "#334155" },
       shapes: [
         {
           type: "line",
@@ -1648,7 +1619,7 @@ function renderYRandChart() {
           x: sub.real_r2,
           y: 0.95,
           yref: "paper",
-          text: `Real R2 = ${fmtNum(sub.real_r2, 3)}`,
+          text: `Real XGB R2 = ${fmtNum(sub.real_r2, 3)}`,
           showarrow: false,
           xanchor: "right",
           font: { color: "#4ade80", size: 12 },
@@ -1658,5 +1629,5 @@ function renderYRandChart() {
   );
 
   document.getElementById("bench-yrand-meta").textContent =
-    `Real R2: ${fmtNum(sub.real_r2, 3)} | Shuffled Mean R2: ${fmtNum(sub.shuffled_mean_r2, 3)} (SD: ${fmtNum(sub.shuffled_std_r2, 3)}) | Permutation p-value: ${fmtNum(sub.p_value, 4)} | Leakage warning: ${sub.leakage_warning ? "Yes" : "No"}`;
+    `Scope: Single matched XGBoost baseline only (not full consensus) | Real R2: ${fmtNum(sub.real_r2, 3)} | Shuffled Mean R2: ${fmtNum(sub.shuffled_mean_r2, 3)} (SD: ${fmtNum(sub.shuffled_std_r2, 3)}) | p-value: ${fmtNum(sub.p_value, 4)} | Leakage warning: ${sub.leakage_warning ? "Yes" : "No"}`;
 }

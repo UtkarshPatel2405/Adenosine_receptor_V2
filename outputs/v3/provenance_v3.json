@@ -1,0 +1,103 @@
+{
+  "schema": "adeno-provenance/v3",
+  "run_id": "ADENO_V3_20261222_144241_1429bb",
+  "run_id_checks": {
+    "phase2_evaluation": "ADENO_V3_20261222_144241_1429bb",
+    "evaluation_report_v3": "ADENO_V3_20261222_144241_1429bb",
+    "phase2_sensitivity": "ADENO_V3_20261222_144241_1429bb",
+    "sanity_checks_v3": "ADENO_V3_20261222_144241_1429bb",
+    "y_randomization_v3": "ADENO_V3_20261222_144241_1429bb"
+  },
+  "git": {
+    "commit": "691aad7546ce472860746a6d85862c41ffa55bc5",
+    "branch": "fix/production-scientific-remediation"
+  },
+  "snapshot_mode": "offline_frozen_option_a_plus",
+  "raw_snapshot_hashes": {
+    "chembl_human_ar_bioactivities.csv": "5849d43e7ce9b80d336ae6155129be1e0c614a026f2214b18a9739964a1a2a6f",
+    "AR_all_unique_parents_with_smiles.csv": "1e50dba41e2a141eeace2b1daa1b1ffb1b7b4fa546dfbb0647625e8e28a06ce0",
+    "GPCRdb_A1.xlsx": "66c20a10799e8d13e6ecebb74e669e3c353ac53e44cbeabd8cd5fe4b556f6073",
+    "GPCRdb_A2A.xlsx": "7f96f4f225f1bdcb51ec4bb568b75efd00fc208e75b6dbc5993bd2e082b8cb46",
+    "GPCRdb_A2B.xlsx": "41fec5f90c272784667fd409df290f9923c1679c2bdef2bd6e8a09352eb5d117",
+    "GPCRdb_A3.xlsx": "5ee1546bd07a52bc9785ad38e60127052716d2ce59f5c95303b52e1e958ac731"
+  },
+  "split_manifest_sha256": "baafb45f59e6b880503461de78f77e5d2347a9f6315b86b8228f50def1135d33",
+  "seeds": {
+    "split_seed": 20260815,
+    "model_seeds": [
+      42,
+      102,
+      202
+    ],
+    "bootstrap_seed": 20260815,
+    "y_rand_base_seed": 42
+  },
+  "commands": [
+    "python -m src.data_loader --build-canonical",
+    "python -m src.train_v3",
+    "python -m src.eval_v3",
+    "python -m src.y_randomization_v3",
+    "python -m src.provenance_v3"
+  ],
+  "package_versions": {
+    "python": "3.12.14",
+    "rdkit": "2026.03.3",
+    "numpy": "2.4.6",
+    "pandas": "2.3.3",
+    "scipy": "1.18.0",
+    "scikit-learn": "1.9.0",
+    "xgboost": "3.3.0",
+    "lightgbm": "4.7.0",
+    "mapie": "1.4.1",
+    "joblib": "1.5.3"
+  },
+  "open_blockers": [
+    "Tail conditional coverage under-covers on binding_ki_kd A1 >=7.5 (81.7%), A3 <6.0 (78.9%), and A2B <6.0 (84.4%). All 90% conformal claims are strictly marginal.",
+    "functional_ec50/A2B is abstained (abstain_fails_utility_vs_baseline, dR2 = -0.324 vs 5-NN baseline) and excluded from ranking.",
+    "Weak/small/low-confidence functional cells (A2B IC50, A3 IC50, A1 EC50 n_calib=49) are labeled experimental_not_decision_grade, never decision-grade validated.",
+    "2-DOF linear recalibration (a, b) was refitted on train_calib before quantile computation on train_calib for cells where recal_adopted=True (A2A, A2B, A3, func_ec50/A2B); those cells provide empirical calibration only, not finite-sample conformal guarantees, until separated in a 3-way fit/recal/calib split in v4.",
+    "AD thresholds were calibrated on train_calib (no feedback into conformal quantiles, but not independent of calibration data); move AD calibration to train_fit OOF in v4.",
+    "Y-randomization (100 iterations, p=0.0099) covers a single matched XGBoost baseline only, not the full multi-family consensus.",
+    "Offline ChEMBL snapshot lacks assay_description/pathway metadata (functional direction unverified), full confidence_score coverage, > censored inactives, and [L]/Kd_ligand for Cheng-Prusoff conversion."
+  ],
+  "artifact_sha256": {
+    "data/processed/canonical/canonical_endpoints.parquet": "2fa26037d2a850e36948710f9f6cf30f296272d8dc548e9bbc7e3f2152c3a5b2",
+    "data/processed/canonical/censored_records.parquet": "b3abf3586e1df56127113d60352f9f41851603d32a8260fb1054ebfecf502870",
+    "data/processed/canonical/dedup_conflicts.parquet": "8ef086f169c681837174453140fa2711f908cf0ef5701c8f252e75fb28cd3e07",
+    "data/processed/canonical/endpoint_summary.json": "cfc463eb98cdf787c76cdc364b5021059cf684214188279aee1cd8f6dba330b7",
+    "data/processed/canonical/filter_audit.csv": "9e425251cb457f7d518285e15febd72686d98e2279dad8366a0098a1deb88ff3",
+    "data/processed/canonical/filter_audit.json": "f49e0f0733a92d7e4a712b1bb6cb7c38ed8c7838ce8a7174f5f91c5768ee9e85",
+    "data/processed/canonical/global_split_v3.json": "61b350df3e003ae972fa57975ff0bbd5a012d34786f3174a809efc8726f5e28f",
+    "data/processed/canonical/quarantined_records.parquet": "f7464e31a5f3d26af00022f971158167291e49423c66040904a92a059b651f89",
+    "data/processed/canonical/raw_snapshot_manifest.json": "fb4deab358b373ed3db68e0ed38151f46e8c018c955b55170dc4421e602c368b",
+    "data/processed/canonical/smiles_standardization_cache.json": "f3d70120c92a57e491591a3c945a15e73161995c3b08115019c6329ae19e192e",
+    "models/v3/ad_thresholds_v3.json": "24178f52e4d5b47ae10d750e19f115afbf76e92690909e3052527aaf5c6efeeb",
+    "models/v3/binding_ki_kd/A1_bundle.pkl": "1cdc64f0921a0db1492d2e4ff452fb13fe349aedef3671f9778879b7b90ac03f",
+    "models/v3/binding_ki_kd/A1_train_fit_fps.pkl": "e4faefcca35cd1de3edbf4e86140d649ae881f2e46649e464fc6314fab11a8ff",
+    "models/v3/binding_ki_kd/A2A_bundle.pkl": "084dd702ef5497170b3ca40a9d17ffd444b6b4320c4273de079eeaf9f6c9cae1",
+    "models/v3/binding_ki_kd/A2A_train_fit_fps.pkl": "dc25521ffb348b21b02ae175f43a017527a0fc1ffea4d82147b6fbbe71c5c429",
+    "models/v3/binding_ki_kd/A2B_bundle.pkl": "13de6e9210c4567c8975bf5f98bd4b4017351b031aa1fd1f69bfcf2c25018df3",
+    "models/v3/binding_ki_kd/A2B_train_fit_fps.pkl": "23bf967beb93b03415bbc6c0202f302351d47cb0622cd4e3ba04f86f4db7027c",
+    "models/v3/binding_ki_kd/A3_bundle.pkl": "de449a976a532c6b15584d682a5eca4947d29e6a8bc8e14b25da9eb9407a225d",
+    "models/v3/binding_ki_kd/A3_train_fit_fps.pkl": "085813123a382254c3049f0b4f59c580f07b50aaef2246f9463ef775a05a27f2",
+    "models/v3/functional_ec50/A1_bundle.pkl": "7b0e2e9aa5e05c3a77e189219a32c1c93b00b5b20b0d7feb4f58642c5eab30ab",
+    "models/v3/functional_ec50/A1_train_fit_fps.pkl": "1787248525bdfd488d7b7347699acdf06fdc1d24193b241cced91bc3331cfd8e",
+    "models/v3/functional_ec50/A2A_bundle.pkl": "30ea4dcdf59b297a70a6207833bb730fc57b2e82afcc981a64565d63ba31a7af",
+    "models/v3/functional_ec50/A2A_train_fit_fps.pkl": "aa9a311ed8a17c845b0ac51651dbe2ca8f8babc20146d89bc47ac682cd453ee0",
+    "models/v3/functional_ec50/A2B_bundle.pkl": "1b51dac4672f3eab63a0d2892d82b06bbc62f57845232e4349c8889963ef130d",
+    "models/v3/functional_ec50/A2B_train_fit_fps.pkl": "fd011fdedcc6b928986d933c374e89208974b5db7f6105cf4270dba6b7e6d8bc",
+    "models/v3/functional_ic50/A2A_bundle.pkl": "f9f3de41737f1f7b1f957b1b0a03a11f6b1f6a48749e791f66b45d022cd0a006",
+    "models/v3/functional_ic50/A2A_train_fit_fps.pkl": "23e20dafb1f95c8e03cc1b644a030f1fb061643ca574d3f3c995a829e3995c42",
+    "models/v3/functional_ic50/A2B_bundle.pkl": "72dee425f8968c3cf6ea82662061a271ab901c482cc7781dfc339b7a14fbb798",
+    "models/v3/functional_ic50/A2B_train_fit_fps.pkl": "b39c8c76160928c564a07c2e82b21dfa2d35117101290d70efff87bc06fc0ffc",
+    "models/v3/functional_ic50/A3_bundle.pkl": "0f91a33139d48809dec3a693c296d53af867c10fe82d5f7933a1d6be8b15afad",
+    "models/v3/functional_ic50/A3_train_fit_fps.pkl": "a31c4a6fc8eac471767eddb7a0855c942f5f099a21bccb6fe83065554e8b154e",
+    "outputs/v3/evaluation_report_v3.json": "451cb568228a2436b78b4dd502e8520134d37226b08f0291ead4d988f0a39b72",
+    "outputs/v3/holdout_predictions_v3.parquet": "6587051109a9d2b5f3e161500ff9d074fa28fd5e16929bf0a0cf3bcb24dcbe0e",
+    "outputs/v3/phase2_evaluation.json": "e83ef4f6ff7532478f0178cda6bbbaa01d4b34aa424976b9f7b8b4e978d39f4d",
+    "outputs/v3/phase2_sensitivity.json": "1d163845ff05f98214794a9bbe28968c16a9cdfce25d3ba824acffb5776841d4",
+    "outputs/v3/phase4_independent_audit.json": "fc30990e7f7fb2b5c2db4fe91326db7c87054895a180427933e13f19032040cb",
+    "outputs/v3/sanity_checks_v3.json": "90c370f9ef89fa8e835398ffd0dc3809beb672cfcb5a7d79fa6ef9557245f0df",
+    "outputs/v3/y_randomization_v3.json": "e4b4f7b39fc4b97653d298040207bebbe94d5d16a601370d1f33b42a4c24ee54"
+  }
+}

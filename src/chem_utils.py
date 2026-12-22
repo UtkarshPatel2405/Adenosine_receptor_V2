@@ -6,10 +6,11 @@ from functools import lru_cache
 from typing import Optional
 
 import numpy as np
-from rdkit import Chem, DataStructs
+from rdkit import Chem, DataStructs, RDLogger
 from rdkit.Chem import Descriptors, Lipinski, QED, rdDistGeom, rdForceFieldHelpers, rdPartialCharges
 from rdkit.Chem.MolStandardize import rdMolStandardize
 from rdkit.Chem.rdFingerprintGenerator import GetMorganGenerator
+from rdkit.Chem.Scaffolds import MurckoScaffold
 
 from src.config import MORGAN_BITS, MORGAN_RADIUS, PROCESSED_DATA_DIR
 
@@ -24,6 +25,96 @@ except ImportError:
 _MORGAN = GetMorganGenerator(radius=MORGAN_RADIUS, fpSize=MORGAN_BITS)
 _LARGEST_FRAGMENT = rdMolStandardize.LargestFragmentChooser(preferOrganic=True)
 _UNCHARGER = rdMolStandardize.Uncharger()
+_TAUTOMER_ENUM = rdMolStandardize.TautomerEnumerator()
+_TAUTOMER_ENUM.SetMaxTautomers(200)
+_TAUTOMER_ENUM.SetMaxTransforms(200)
+_TAUTOMER_ENUM.SetReassignStereo(True)
+
+
+@lru_cache(maxsize=20000)
+def standardize_structure(smiles: str) -> Optional[dict]:
+    """Deterministically standardize SMILES (salt-strip, uncharge, bounded tautomer canon, InChIKey, scaffold).
+
+    Preserves stereochemistry in `canonical_smiles`, `canonical_tautomer_smiles`, and `entity_id`.
+    Computes achiral `murcko_scaffold` and 14-char tautomer connectivity key `inchikey14` for leak-free grouping.
+    """
+    if not isinstance(smiles, str) or not smiles.strip():
+        return None
+    raw = smiles.strip()
+    if raw in ("-", "nan", "NaN", "None", "NULL"):
+        return None
+
+    RDLogger.DisableLog("rdApp.*")
+    try:
+        mol = Chem.MolFromSmiles(raw)
+        if mol is None:
+            return None
+        mol = _LARGEST_FRAGMENT.choose(mol)
+        mol = _UNCHARGER.uncharge(mol)
+        canon_smi = Chem.MolToSmiles(mol, canonical=True, isomericSmiles=True)
+        if not canon_smi:
+            return None
+
+        inchikey = ""
+        try:
+            inchikey = Chem.MolToInchiKey(mol) or ""
+        except Exception:
+            inchikey = ""
+
+        taut_capped = False
+        try:
+            taut_mol = _TAUTOMER_ENUM.Canonicalize(mol)
+            if taut_mol is None:
+                taut_mol = mol
+                taut_capped = True
+        except Exception:
+            taut_mol = mol
+            taut_capped = True
+
+        try:
+            taut_smi = Chem.MolToSmiles(taut_mol, canonical=True, isomericSmiles=True)
+            taut_flat_smi = Chem.MolToSmiles(taut_mol, canonical=True, isomericSmiles=False)
+        except Exception:
+            taut_mol = mol
+            taut_smi = canon_smi
+            taut_flat_smi = Chem.MolToSmiles(mol, canonical=True, isomericSmiles=False)
+            taut_capped = True
+
+        inchikey14 = ""
+        try:
+            taut_ik = Chem.MolToInchiKey(taut_mol) or ""
+            inchikey14 = taut_ik[:14] if len(taut_ik) >= 14 else (inchikey[:14] if len(inchikey) >= 14 else "")
+        except Exception:
+            inchikey14 = inchikey[:14] if len(inchikey) >= 14 else ""
+
+        try:
+            scaf = MurckoScaffold.MurckoScaffoldSmiles(mol=taut_mol, includeChirality=False)
+            if not scaf:
+                scaf = taut_flat_smi
+        except Exception:
+            scaf = taut_flat_smi
+
+        chiral_centers = Chem.FindMolChiralCenters(mol, includeUnassigned=True)
+        has_stereo = len(chiral_centers) > 0
+        has_unassigned = any(lbl == "?" for _, lbl in chiral_centers)
+
+        return {
+            "canonical_smiles": canon_smi,
+            "canonical_tautomer_smiles": taut_smi,
+            "canonical_tautomer_flat_smiles": taut_flat_smi,
+            "inchikey": inchikey,
+            "inchikey14": inchikey14,
+            "entity_id": taut_smi,
+            "murcko_scaffold": scaf,
+            "has_stereocenters": bool(has_stereo),
+            "has_unassigned_stereocenters": bool(has_unassigned),
+            "tautomer_fallback": bool(taut_capped),
+        }
+    except Exception as exc:
+        logger.warning("Structure standardization failed for %r: %s", smiles, exc)
+        return None
+    finally:
+        RDLogger.EnableLog("rdApp.*")
 
 
 @lru_cache(maxsize=10000)

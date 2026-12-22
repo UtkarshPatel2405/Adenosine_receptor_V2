@@ -67,19 +67,25 @@ class TestFreshInstallEnvironment:
             f"Found unhydrated Git LFS pointer files in models/data/outputs: {lfs_pointers}"
         )
 
-    def test_single_markdown_file_is_readme(self):
-        excluded_dirs = {".venv", ".git", ".pytest_cache"}
-        md_files = [
+    def test_allowed_markdown_files(self):
+        excluded_dirs = {".venv", ".git", ".pytest_cache", "test_improve"}
+        md_files = sorted(
             p.relative_to(ROOT_DIR).as_posix()
             for p in Path(ROOT_DIR).rglob("*.md")
             if not any(part in excluded_dirs for part in p.parts)
-        ]
-        assert md_files == ["README.md"], f"Expected only ['README.md'], found {md_files}"
+        )
+        allowed = sorted([
+            "README.md",
+            "docs/v2/DATA_CONTRACT.md",
+            "docs/v2/PLAN.md",
+            "docs/v2/SCHEMA.md",
+        ])
+        assert md_files == allowed, f"Unexpected Markdown files: {md_files}"
 
 
 @pytest.mark.integration
 class TestPresetPredictionsAndShap:
-    def test_all_eight_presets_predict_valid_affinities_and_conformal_intervals(self):
+    def test_all_twelve_presets_predict_valid_v3_affinities_and_abstentions(self):
         expected_keys = {
             "Regadenoson (Lexiscan)",
             "CGS-21680",
@@ -99,32 +105,37 @@ class TestPresetPredictionsAndShap:
 
         for name, info in PRESETS.items():
             res = predict(info["smiles"])
-            for model_name in ("XGBoost", "LightGBM", "RandomForest", "Consensus"):
-                for st in SUBTYPES:
-                    pred = res["predictions"][model_name][st]
-                    iv = res["intervals"][model_name][st]
-                    assert math.isfinite(pred), f"{name} {model_name} {st} non-finite: {pred}"
-                    assert 3.0 <= pred <= 11.5, f"{name} {model_name} {st} out of bounds: {pred}"
-                    assert iv["lower"] <= pred <= iv["upper"], (
-                        f"Inverted/misaligned interval for {name} {model_name} {st}: pred={pred}, iv={iv}"
-                    )
-                    if model_name in ("XGBoost", "LightGBM", "Consensus"):
-                        assert iv["width"] > 0.1, (
-                            f"Degenerate interval width for {name} {model_name} {st}: iv={iv}"
-                        )
+            assert res["api_schema_version"] == "3.0.0"
+            assert res["decision_grade_cells_count"] == 0
+            assert res["prediction_source"] == "ml_consensus"
+            assert "activation_probability" not in res["functional_efficacy"]
+            for st in SUBTYPES:
+                pred = res["predictions"]["Consensus"][st]
+                iv = res["intervals"]["Consensus"][st]
+                assert math.isfinite(pred), f"{name} Consensus {st} non-finite: {pred}"
+                assert 3.0 <= pred <= 11.5, f"{name} Consensus {st} out of bounds: {pred}"
+                assert iv["lower"] <= pred <= iv["upper"], (
+                    f"Inverted/misaligned interval for {name} {st}: pred={pred}, iv={iv}"
+                )
+                assert iv["width"] > 0.1
+            a2b_ec = res["functional_endpoints"]["functional_ec50"]["cells"]["A2B"]
+            assert a2b_ec["abstained"] is True
+            assert a2b_ec["excluded_from_ranking"] is True
+            assert a2b_ec["prediction"] is None
 
     def test_zm241385_reference_affinity_and_database_status(self):
         zm_smiles = PRESETS["ZM241385"]["smiles"]
         res = predict(zm_smiles)
         assert res["predictions"]["Consensus"]["A2A"] >= 7.0
         assert res["in_database"] is True
-        assert res["db_status"] in ("training", "test")
+        assert res["db_status"] in ("train_fit", "train_calib", "test")
 
     def test_zm241385_shap_analysis_on_a2a(self):
         zm_smiles = PRESETS["ZM241385"]["smiles"]
         sh = shap_analysis(zm_smiles, "A2A")
         assert sh is not None
         assert sh["subtype"] == "A2A"
+        assert sh["model_explained"] in ("XGBoost", "LightGBM")
         assert math.isfinite(sh["base_value"])
         assert len(sh["features"]) > 0
         for feat in sh["features"]:

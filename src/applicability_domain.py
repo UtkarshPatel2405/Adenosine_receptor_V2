@@ -1,4 +1,5 @@
 """OECD Principle 3: Quantitative Applicability Domain (AD) Assessment."""
+import json
 import logging
 import pickle
 from functools import lru_cache
@@ -9,11 +10,13 @@ from rdkit import Chem, DataStructs
 from rdkit.Chem import Descriptors, Lipinski
 from rdkit.Chem.rdFingerprintGenerator import GetMorganGenerator
 
-from src.config import MORGAN_BITS, MORGAN_RADIUS, PROCESSED_DATA_DIR
+from src.chem_utils import standardize_structure
+from src.config import MODELS_DIR, MORGAN_BITS, MORGAN_RADIUS, PROCESSED_DATA_DIR
 
 logger = logging.getLogger(__name__)
 
 _MORGAN_GEN = GetMorganGenerator(radius=MORGAN_RADIUS, fpSize=MORGAN_BITS)
+_MORGAN_CHIRAL_GEN = GetMorganGenerator(radius=MORGAN_RADIUS, fpSize=MORGAN_BITS, includeChirality=True)
 
 _FALLBACK_REFERENCE_SMILES = {
     "Adenosine": "Nc1ncnc2c1ncn2C1OC(CO)C(O)C1O",
@@ -120,6 +123,116 @@ def check_applicability_domain(smiles: str) -> Dict[str, Any]:
         "reference_source": ref_source,
         "property_violations": violations,
         "violations": violations,
+        "mw": round(mw, 2),
+        "logp": round(logp, 2),
+        "tpsa": round(tpsa, 2),
+    }
+
+
+@lru_cache(maxsize=16)
+def _load_v3_cell_fps(path_str: str, mtime_ns: int):
+    with open(path_str, "rb") as f:
+        fps = pickle.load(f)
+    return [fp for fp in fps if fp is not None]
+
+
+@lru_cache(maxsize=2)
+def _load_v3_ad_thresholds(path_str: str, mtime_ns: int) -> dict:
+    with open(path_str, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def check_applicability_domain_v3(smiles: str, endpoint_task: str, subtype: str) -> Dict[str, Any]:
+    """Subtype- and task-specific AD using chiral Morgan Tanimoto vs train_fit FPs + calibrated thresholds."""
+    std = standardize_structure(smiles) if isinstance(smiles, str) else None
+    if std is None:
+        return {
+            "in_domain": False,
+            "status": "Invalid SMILES",
+            "endpoint_task": endpoint_task,
+            "subtype": subtype,
+            "tanimoto_max": 0.0,
+            "property_violations": ["Invalid molecular structure"],
+            "reference_source": "none",
+        }
+
+    mol = Chem.MolFromSmiles(std["canonical_smiles"])
+    if mol is None:
+        return {
+            "in_domain": False,
+            "status": "Invalid SMILES",
+            "endpoint_task": endpoint_task,
+            "subtype": subtype,
+            "tanimoto_max": 0.0,
+            "property_violations": ["Invalid molecular structure"],
+            "reference_source": "none",
+        }
+
+    fps_path = MODELS_DIR / "v3" / endpoint_task / f"{subtype}_train_fit_fps.pkl"
+    if not fps_path.exists():
+        return {
+            "in_domain": False,
+            "status": "Insufficient Validated Data (No Reference Fingerprints)",
+            "endpoint_task": endpoint_task,
+            "subtype": subtype,
+            "tanimoto_max": 0.0,
+            "property_violations": [],
+            "reference_source": "missing",
+        }
+
+    ref_fps = _load_v3_cell_fps(str(fps_path), fps_path.stat().st_mtime_ns)
+    fp = _MORGAN_CHIRAL_GEN.GetFingerprint(mol)
+    sims = DataStructs.BulkTanimotoSimilarity(fp, ref_fps) if ref_fps else [0.0]
+    max_tan = float(np.max(sims)) if sims else 0.0
+
+    # Load empirically calibrated per-cell threshold from train_calib
+    tan_min = 0.45
+    cal_source = "default_0.45"
+    thr_path = MODELS_DIR / "v3" / "ad_thresholds_v3.json"
+    if thr_path.exists():
+        all_thr = _load_v3_ad_thresholds(str(thr_path), thr_path.stat().st_mtime_ns)
+        cell_thr = all_thr.get("cells", {}).get(f"{endpoint_task}:{subtype}")
+        if cell_thr and cell_thr.get("tanimoto_in_domain_min") is not None:
+            tan_min = float(cell_thr["tanimoto_in_domain_min"])
+            cal_source = "train_calib_empirical"
+
+    mw = float(Descriptors.MolWt(mol))
+    logp = float(Descriptors.MolLogP(mol))
+    tpsa = float(Descriptors.TPSA(mol))
+    rotb = int(Lipinski.NumRotatableBonds(mol))
+
+    violations = []
+    if mw < 120.0 or mw > 850.0:
+        violations.append(f"MW {mw:.1f} outside [120, 850]")
+    if logp < -3.0 or logp > 7.0:
+        violations.append(f"LogP {logp:.2f} outside [-3.0, 7.0]")
+    if tpsa > 250.0:
+        violations.append(f"TPSA {tpsa:.1f} > 250 A^2")
+    if rotb > 18:
+        violations.append(f"Rotatable bonds {rotb} > 18")
+
+    # Hard fragment/property gate: MW < 120 or >=2 violations are ALWAYS out-of-domain
+    hard_ood = (mw < 120.0) or (len(violations) >= 2)
+    if hard_ood or max_tan < tan_min:
+        in_ad = False
+        status = "Outside AD (Extrapolation Warning)"
+    elif len(violations) == 1:
+        in_ad = True
+        status = "Borderline AD (Single Property Advisory)"
+    else:
+        in_ad = True
+        status = "Inside AD (Per-Subtype/Task Reference)"
+
+    return {
+        "in_domain": in_ad,
+        "status": status,
+        "endpoint_task": endpoint_task,
+        "subtype": subtype,
+        "tanimoto_max": round(max_tan, 4),
+        "tanimoto_threshold_used": round(tan_min, 3),
+        "threshold_source": cal_source,
+        "reference_source": f"models/v3/{endpoint_task}/{subtype}_train_fit_fps.pkl ({len(ref_fps)} train_fit entities)",
+        "property_violations": violations,
         "mw": round(mw, 2),
         "logp": round(logp, 2),
         "tpsa": round(tpsa, 2),

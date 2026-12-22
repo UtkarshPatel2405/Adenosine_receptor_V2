@@ -63,18 +63,35 @@ class TestModelLoaderContract:
 
 
 class TestPredictContract:
-    def test_predict_returns_xgb_lgb_rf_consensus_across_all_subtypes(self):
+    def test_predict_returns_v3_consensus_and_honest_candidate_fields(self):
         result = predict("Nc1nc(NCCc2ccc(O)cc2)nc2nc(-c3ccco3)nn12")
-        for model_key in ("XGBoost", "LightGBM", "RandomForest", "Consensus"):
+        assert result["api_schema_version"] == "3.0.0"
+        assert result["decision_grade_cells_count"] == 0
+        assert result["prediction_source"] == "ml_consensus"
+        assert "source" not in result
+        assert "activation_probability" not in result["functional_efficacy"]
+
+        for model_key in ("Ridge", "XGBoost", "LightGBM", "Consensus"):
             assert model_key in result["predictions"]
-            assert model_key in result["uncertainty"]
-            assert model_key in result["intervals"]
-            for st in SUBTYPES:
-                pred = result["predictions"][model_key][st]
-                iv = result["intervals"][model_key][st]
-                assert np.isfinite(pred)
-                assert iv["lower"] <= pred <= iv["upper"]
-                assert iv["width"] >= 0.0
+        assert "RandomForest" not in result["predictions"]
+
+        for st in SUBTYPES:
+            pred = result["predictions"]["Consensus"][st]
+            iv = result["intervals"]["Consensus"][st]
+            assert np.isfinite(pred)
+            assert iv["lower"] <= pred <= iv["upper"]
+            assert iv["width"] >= 0.0
+            cell = result["binding_cells"][st]
+            assert cell["readiness_tier"] == "experimental_not_decision_grade"
+            assert "RandomForest" in cell["zero_weight_models"]
+
+        ec = result["functional_endpoints"]["functional_ec50"]
+        ic = result["functional_endpoints"]["functional_ic50"]
+        assert "direction unverified" in ec["endpoint_label"].lower()
+        assert "direction unverified" in ic["endpoint_label"].lower()
+        assert ec["cells"]["A2B"]["abstained"] is True
+        assert ec["cells"]["A2B"]["excluded_from_ranking"] is True
+        assert ec["cells"]["A2B"]["prediction"] is None
 
     def test_invalid_smiles_raises(self):
         with pytest.raises(ValueError, match="Invalid SMILES"):

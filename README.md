@@ -1,157 +1,99 @@
-# Adenosine Receptor Profiler
+# Adenosine Receptor Profiler (v3.0.0)
 
-Multi-target QSAR and cheminformatics platform for predicting equilibrium binding affinity (`pKi` and derived `Ki`), subtype selectivity, conformal uncertainty bounds, and applicability domain across the four human adenosine GPCR subtypes (`A1`, `A2A`, `A2B`, `A3`).
+Multi-target cheminformatics and QSAR research platform for human adenosine GPCR subtypes (`A1`, `A2A`, `A2B`, `A3`).
 
-## Overview
+> **Submission Framing — Honest Development Benchmark Only (`0/12` Decision-Grade Cells, `RUN_ID: ADENO_V3_20261222_144241_1429bb`).**
+> v3 is defensible as an **honest development benchmark with documented limitations**, not a validated decision-grade or finite-sample conformal predictor. Claiming finite-sample conformal validity or decision-grade performance requires resolving the open blockers below in a v4 rebuild evaluated on a fresh untouched final test set.
+> All 90% prediction intervals are **marginal only** (`A1`'s `marginal_90_conformal_only` label does **not** imply conditional or tail 90% coverage; `A1 >=7.5` covers at `81.7%`, `A2B <6.0` at `84.4%`, `A3 <6.0` at `78.9%`). Cells with 2-DOF linear recalibration refitted on `train_calib` (`A2A`, `A2B`, `A3`) provide **`empirical_calibration_only` (not conformal-valid)**. Functional models are strictly labeled **direction unverified** and excluded from ranking (`5/8` functional cells abstain, including `A2B EC50`, which fails utility vs the `5-NN` baseline).
 
-Human adenosine receptors (`A1`, `A2A`, `A2B`, `A3`) are Class A GPCRs with conserved orthosteric binding pockets. This repository combines scaffold-split 3-model QSAR ensembles trained on curated human equilibrium binding data with deterministic RDKit physicochemical and SMARTS profiling modules served via a FastAPI and HTML/JS web application.
+## Scope & Scientific Remediation (v3)
 
-### Pure `Ki` / `Kd` (`pKi`) Data Curation
+This v3 production pipeline replaces legacy mixed-modality v1/v2 outputs (archived under `outputs/archive_v1_dev_only/` as superseded development artifacts) with:
 
-- **Sources**: Combines GPCRdb ligand exports (`data/raw/GPCRdb_*.xlsx`, aggregating ChEMBL and PDSP KiDatabase measurements) with human ChEMBL binding records (`CHEMBL226`, `CHEMBL251`, `CHEMBL255`, `CHEMBL256`).
-- **Standardization**: Strictly retains experimental equilibrium binding constants (`Ki` and `Kd`, converted to `pKi = -log10(M)`), excluding functional/mixed potency endpoints and using zero synthetic decoys.
-- **Structure Hygiene**: RDKit salt-stripping (largest organic fragment), charge neutralization, canonical SMILES generation, and median `pKi` deduplication per unique canonical structure and subtype.
-- **Processed Outputs**: Four subtype-specific training tables (`data/processed/A1_pki.csv`, `data/processed/A2A_pki.csv`, `data/processed/A2B_pki.csv`, `data/processed/A3_pki.csv`).
+- **Option A+ Immutable Offline Snapshot (`data/raw/`):** `6` raw files SHA-256 hashed (`54,702` raw rows) with exact row conservation (`51,313` exact + `40` censored + `3,349` quarantined = `54,702`).
+- **Strict Endpoint Separation (`data/processed/canonical/canonical_endpoints.parquet`):**
+  - `binding_ki_kd`: pure `assay_type = B` (`Ki`/`Kd` only; `20,418` total canonical rows across all tasks, `10,664` unique entities, `3,810` Murcko scaffolds, `10,272` `InChIKey14`).
+  - `functional_ec50`: labeled **`Functional EC50 - direction unverified`** (pure `assay_type = F`, `EC50_only`).
+  - `functional_ic50`: labeled **`Functional IC50 - direction unverified`** (pure `assay_type = F`, `IC50_only`).
+  - `apparent_binding_ic50`: quarantined (`assay_type = B`, `IC50_only`), never modeled or pooled with functional tasks.
+  - Censored records (`38` unique upper-bounded records) stored in `censored_records.parquet` with `censor_direction = "upper_bound_p_lt"`, `p_upper_bound`, and `p_value = NaN` (never imputed as exact points). Cross-database dedup conflict (`1`) logged and retained.
+- **Global Leak-Free Split (`data/processed/canonical/global_split_v3.json`):** Connected components uniting tautomer-canonicalized `InChIKey14` and Bemis-Murcko scaffolds (`split_sha256: baafb45f59e6b880503461de78f77e5d2347a9f6315b86b8228f50def1135d33`), yielding `train_fit = 6,825`, `train_calib = 1,706`, and `test = 2,133` entities with **0 overlap verified across all 6 identity keys** (`entity_id`, `canonical_smiles`, `canonical_tautomer_smiles`, `inchikey14`, `murcko_scaffold`, `group_id`). Stereochemistry is preserved in `entity_id` and Morgan fingerprints (`includeChirality=True`).
+- **Candidate Models & Honest Reporting:** Candidate families are `Ridge`, `XGBoost`, `LightGBM`, and `RandomForest` inside fold-safe `CanonicalFeaturePreprocessor` pipelines. On `binding_ki_kd`, **Random Forest receives weight `0.0` on all four subtypes** and is not part of any active binding ensemble.
 
-### Predictive Modeling & Uncertainty Quantification
+## Primary Benchmark Results (`RUN_ID: ADENO_V3_20261222_144241_1429bb`)
 
-- **Molecular Featurization (`src/features.py`)**: 2048-bit Morgan fingerprints (radius 2), 167-bit MACCS keys, and RDKit physicochemical descriptors filtered by missingness, variance, and pairwise correlation (`FeatureFilter`) and standardized (`StandardScaler`).
-- **Validation-Weighted Consensus (`src/retrain_production.py`, `src/models/ensemble_engine.py`)**: Per-subtype non-negative least-squares (NNLS) consensus of **XGBoost** and **LightGBM** regressors (weights fitted via 5-fold scaffold-grouped out-of-fold predictions; compact 40-tree Random Forest retained at weight `0.0` solely as a comparator baseline), predicting `pKi` with equilibrium conversion to `Ki` (`pM`, `nM`, or `µM`).
-- **Scaffold-Grouped Conformal Prediction Intervals (`MAPIE`)**: 5-fold cross-conformal Jackknife+ calibration (`CrossConformalRegressor`, `cv=GroupKFold(n_splits=5)` grouped by training Bemis-Murcko scaffold, nominal 90% coverage, `alpha = 0.10`), achieving `91.8%` empirical coverage on unseen test scaffolds.
-- **Validation Protocol**: Out-of-distribution Bemis-Murcko scaffold split evaluated with `R2`, `RMSE`, `MAE`, and `Spearman rho`, alongside Y-randomization controls and TreeSHAP feature attribution (`src/shap_analysis.py`, `src/analysis.py`).
-- **OECD Principle 3 Applicability Domain (`src/applicability_domain.py`, `src/models/adaptive_conformal.py`)**: Maximum 2048-bit Morgan Tanimoto similarity check against the curated training fingerprints in `data/processed/train_fps.pkl` paired with physicochemical property bounds and distance-aware interval scaling.
-- **Selectivity & Provenance (`src/models/selectivity_engine.py`, `src/provenance.py`)**: Pairwise `Delta pKi` selectivity ratios across all four subtypes and SHA-256 artifact provenance tracking.
+All confidence intervals use **1,000-resample connected-component cluster bootstrap** on the untouched `test` partition (`outputs/v3/evaluation_report_v3.json`).
 
-### Drug-Likeness, ADMET & 2D SMARTS Heuristics
+### Binding `binding_ki_kd` (Primary Per-Subtype Results)
 
-The following modules are deterministic RDKit calculations, empirical formulas, or 2D SMARTS rule screens rather than models trained on experimental efficacy or toxicity endpoints:
+| Subtype | n (fit / cal / test) | R² (95% CI) | MAE | RMSE | Spearman ρ | 5-NN R² | Paired ΔR² vs 5-NN (95% CI, p) | Marg. 90% Cov (95% CI) | Width | Active Weights (RF=0) | Dist. Scale | Calibration Claim |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | --- | --- | ---: | --- | --- | --- |
+| A1 | 2,768 / 746 / 893 | 0.451 (0.301–0.566) | 0.608 | 0.794 | 0.669 | 0.361 | +0.090 (+0.021–+0.167, p=0.004) | 91.2% (86.1–94.4%) | 2.64 | XGB 0.80, Ridge 0.20 | Off | Marginal 90% only (tail >=7.5: 81.7%) |
+| A2A | 3,155 / 860 / 1,023 | 0.651 (0.537–0.723) | 0.537 | 0.703 | 0.803 | 0.599 | +0.051 (+0.008–+0.100, p=0.011) | 91.7% (89.2–93.9%) | 2.42 | XGB 0.45, LGB 0.32, Ridge 0.23 | Active | `empirical_calibration_only` (not conformal-valid) |
+| A2B | 1,146 / 295 / 363 | 0.548 (0.299–0.670) | 0.561 | 0.738 | 0.722 | 0.410 | +0.138 (-0.119–+0.441, p=0.197, inconclusive) | 93.4% (90.2–96.2%) | 2.59 | LGB 0.74, Ridge 0.26 | Off | `empirical_calibration_only` (not conformal-valid) |
+| A3 | 2,754 / 742 / 889 | 0.515 (0.308–0.660) | 0.664 | 0.850 | 0.697 | 0.422 | +0.093 (+0.033–+0.168, p=0.000) | 89.8% (86.2–93.4%) | 2.72 | LGB 0.42, XGB 0.42, Ridge 0.16 | Off | `empirical_calibration_only` (not conformal-valid) |
 
-- **Drug-Likeness & Physicochemical Filters (`src/models/admet_engine.py`, `src/chem_utils.py`)**: Lipinski Rule-of-5, **Veber's Rules** (`TPSA <= 140 Å²` and `Rotatable Bonds <= 10`), PAINS A/B/C structural alerts, RDKit QED, an RDKit/SMARTS **CNS-MPO-like** desirability score (`0.0 - 6.0`, Wager et al. piecewise functions with Wildman-Crippen `MolLogP` and SMARTS basic `pKa`), Clark's empirical `LogBB`, and ETKDGv3/MMFF94 3D conformer generation.
-- **2D SMARTS Heuristics (clearly labeled as rule-based screens)**:
-  - **Efficacy Motif Hints (`src/models/efficacy_engine.py`)**: 2D SMARTS matching for ribose/carboxamide agonist motifs versus xanthine/triazolopyrimidine antagonist cores, mapped to canonical `Gs` (`A2A`, `A2B`) or `Gi/o` (`A1`, `A3`) coupling descriptions. Binding `pKi` alone does not establish functional efficacy.
-  - **Orthosteric Pharmacophore Screen (`src/models/interaction_engine.py`)**: 2D SMARTS screening for `Asn6.55` hydrogen-bonding motifs, `Trp6.48` purine-ribose toggle motifs, aromatic ring count (`Phe168` pi-stacking), and stereocenter annotations.
-  - **Cardiac & Anti-Target Safety Alerts (`src/models/safety_engine.py`)**: Rule-based potency thresholds on predicted `A1` (`>= 7.5 pKi` / `<= 32 nM` High; `6.0-7.5 pKi` / `32 nM-1 µM` Moderate) and `A3` affinity with explicit caveats that A1 cardiac/AV-block and rodent A3 mast-cell degranulation alerts apply to **agonists**, paired with 2D SMARTS screening for xanthine/purine scaffolds linked to phosphodiesterase (`PDE`) cross-reactivity (absence of xanthine motif indicates PDE activity is unassayed, not selective).
-- **Reference Structures (`src/presets.py`, `data/structures/`)**: Curated reference ligand presets and 12 prepared local receptor structures (`11` experimental PDB entries: `6D9H`, `7LD3`, `5N2S`, `5UEN`, `6GDG`, `2YDO`, `4EIY`, `5IU4`, `8HDO`, `8X16`, `9EHS`, plus `1` unassigned-state AlphaFold Monomer v2.0 model `AF-P29275` for A2B) rendered interactively and available for direct offline `.pdb` download.
-- **Flexible Batch CSV Screening (`src/io_utils.py`)**: Batch uploader accepts `.csv`, `.tsv`, `.smi`, or `.txt` files. A `'SMILES'` header column is **optional** — the parser recognizes common header aliases (`SMILES`, `canonical_smiles`, `isomeric_smiles`, `smi`, `mol_smiles`) and automatically detects the valid SMILES column via RDKit validation even for headerless or multi-column exports.
+*Paired gains vs `5-NN`:* Supported on `A1` (`p=0.004`), `A2A` (`p=0.011`), and `A3` (`p=0.000`). **`A2B` (`dR2 = +0.138`, 95% CI `[-0.119, +0.441]`, `p=0.197`) is statistically inconclusive vs `5-NN` and must not be claimed superior.**
 
-## Platform Compatibility (Windows, macOS, Linux)
+*Secondary binding macro-average (correlated overlapping molecules across subtypes):* mean `R² = 0.541`, `MAE = 0.593`, `RMSE = 0.771`, marginal `90% coverage = 91.5%`, mean width `2.593`, mean `5-NN R² = 0.448`.
 
-The platform is cross-platform and tested natively on **Windows 10/11 (PowerShell & cmd)**, **macOS**, and **Linux** using `pathlib.Path` and pre-built wheels (`Python 3.12`).
+### Functional Tasks (`direction unverified`, Excluded from Ranking)
 
-## Installation (Python 3.12)
+| Task | Subtype | n (fit / cal / test) | Verified Conf% | Readiness Status | R² (95% CI) | 5-NN R² | Paired ΔR² (p) | Notes |
+| --- | --- | ---: | ---: | --- | --- | ---: | --- | --- |
+| EC50 - direction unverified | A1 | 194 / 49 / 61 | 67.8% | `experimental_not_decision_grade` | 0.809 (0.222–0.861) | 0.787 | +0.023 (0.365) | Small `n_calib = 49` |
+| EC50 - direction unverified | A2A | 148 / 49 / 55 | 49.2% | `abstain_insufficient_validated_data` | — | — | — | Abstained (`calib_mae >= baseMAE`) |
+| EC50 - direction unverified | A2B | 141 / 35 / 44 | 34.1% | `abstain_fails_utility_vs_baseline` | 0.136 (-0.644–0.523) | 0.459 | -0.324 (0.902) | Abstained (worse than 5-NN) |
+| EC50 - direction unverified | A3 | 110 / 28 / 34 | 39.5% | `abstain_insufficient_validated_data` | — | — | — | Abstained (`insufficient_sample_size`) |
+| IC50 - direction unverified | A1 | 98 / 24 / 30 | 76.3% | `abstain_insufficient_validated_data` | — | — | — | Abstained (`insufficient_sample_size`) |
+| IC50 - direction unverified | A2A | 260 / 66 / 82 | 66.4% | `abstain_insufficient_validated_data` | — | — | — | Abstained (`calib_mae >= baseMAE`) |
+| IC50 - direction unverified | A2B | 275 / 70 / 87 | 44.0% | `experimental_not_decision_grade` | 0.299 (-0.014–0.585) | 0.198 | +0.101 (0.134) | Low confidence verified offline |
+| IC50 - direction unverified | A3 | 158 / 40 / 49 | 23.5% | `experimental_not_decision_grade` | 0.153 (-0.097–0.320) | -0.078 | +0.232 (0.047) | Low confidence verified offline |
 
-Python `3.12` is required (`>=3.12,<3.14`).
+### Sensitivity, Y-Randomization & Sanity Checks
 
-### Option A: Conda (Recommended)
+- **Binding Sensitivity (`outputs/v3/phase2_sensitivity.json`, single-seed XGB on identical `global_split_v3`):**
+  - `full_binding_ki_kd` R²: `A1 0.439`, `A2A 0.635`, `A2B 0.566`, `A3 0.501`
+  - `ki_only` R²: `A1 0.419`, `A2A 0.619`, `A2B 0.561`, `A3 0.497`
+  - `excluding_discordant` R²: `A1 0.419`, `A2A 0.627`, `A2B 0.551`, `A3 0.481`
+  - `verified_confidence_ge_6_only` R²: `A1 0.436`, `A2A 0.514`, `A2B 0.489`, `A3 0.487`
+- **Y-Randomization (`outputs/v3/y_randomization_v3.json`, `100` iterations, matched XGBoost baseline ONLY — not full consensus):** Preprocessing refitted inside every permutation. All 4 binding subtypes: `p = 0.0099`, `leakage_warning = false` (`A1: 0.425 vs -0.131`, `A2A: 0.628 vs -0.162`, `A2B: 0.588 vs -0.137`, `A3: 0.484 vs -0.133`).
+- **Qualitative Sanity Checks (`outputs/v3/sanity_checks_v3.json`, `11/11` passed — NOT validation):** Split membership disclosed explicitly: `DPCPX` (`train_fit`), `CCPA` (`train_calib`), `PSB-603` (`train_calib`), `BAY 60-6583` (`test`, never used for tuning), `D-Adenosine` (`train_calib`), `L-Adenosine` (`de_novo`), `Plain Aniline` (`de_novo`).
 
-#### 1. Create environment directly from `conda-environment.yml`
+## Heuristic Modules (Non-ML / Uncalibrated)
+
+`efficacy_engine.py` (no `activation_probability` key; `is_calibrated_probability = False`), `safety_engine.py` (binding pKi does not prove agonist-driven toxicity; returns `Unknown` when OOD), `interaction_engine.py`, and `admet_engine.py` (RDKit/SMARTS CNS-MPO-like score and Clark empirical LogBB) are deterministic heuristics, not validated predictive models.
+
+## Open Blockers & Limitations
+
+1. **Tail Conditional Coverage:** Under-covers on `binding_ki_kd` `A1 >= 7.5` (`81.7%`), `A3 < 6.0` (`78.9%`), and `A2B < 6.0` (`84.4%`). All coverage claims are marginal only.
+2. **2-DOF Recalibration Reuse:** For `A2A`, `A2B`, and `A3` (and abstained `EC50 A2B`), linear recalibration `(a, b)` was refitted on `train_calib` before quantile computation on `train_calib`; those cells are labeled **empirical calibration only**, not finite-sample conformal guarantees.
+3. **AD Threshold Reuse:** Per-subtype/task AD thresholds were calibrated on `train_calib` (no feedback into conformal quantiles, but not independent of calibration data; move to `train_fit` OOF in v4).
+4. **Y-Randomization Scope:** Covers a single matched XGBoost baseline only, not the full multi-family consensus.
+5. **Offline ChEMBL Snapshot Gaps (Option A+):** Missing `assay_description` / pathway metadata (hence functional direction unverified), partial `confidence_score` coverage, ChEMBL `=`-only rows (missing left-censored inactives), and missing `[L]/Kd_ligand` for Cheng-Prusoff conversion.
+6. **Per-Cell Distance Scaling:** Distance scaling is active only on selected cells (`A2A` binding; `IC50 A2B/A3`) and off on `A1/A2B/A3` binding (`A1`, `A2B`, `A3`). There is no global adaptive/distance-aware scaling claim.
+
+## Reproducibility & API
 
 ```bash
-conda env create -f conda-environment.yml && conda activate adenosine-profiler && python app.py
-```
+# Run v3 pipeline stages
+.venv\Scripts\python.exe -m src.data_loader --build-canonical
+.venv\Scripts\python.exe -m src.train_v3
+.venv\Scripts\python.exe -m src.eval_v3
+.venv\Scripts\python.exe -m src.y_randomization_v3
+.venv\Scripts\python.exe -m src.provenance_v3
+.venv\Scripts\python.exe -m src.audit_v3
 
-#### 2. Step-by-step `conda` + `pip` setup
+# Run automated test suite
+.venv\Scripts\pytest.exe -v
 
-Installing `rdkit` from `conda-forge` avoids native binary compilation issues on Python 3.12:
-
-```bash
-conda create -n adenosine-profiler -c conda-forge python=3.12 rdkit -y && conda activate adenosine-profiler && pip install -r requirements.txt && python app.py
-```
-
-### Option B: Python `venv` + `pip`
-
-```bash
-python -m venv .venv
-
-# Windows (PowerShell or cmd)
-.venv\Scripts\activate
-
-# Linux / macOS
-source .venv/bin/activate
-
-pip install -r requirements.txt
+# Start FastAPI (port 8000) or Streamlit (port 8501)
 python app.py
-```
-
-To install optional training and development extras (`optuna`, `pytest`, `ruff`) from `pyproject.toml`:
-
-```bash
-pip install -e ".[train,dev]"
-```
-
-## Accessing & Sharing the Web App (FastAPI & Streamlit)
-
-Start the FastAPI server (`http://localhost:8000`) or the matching Streamlit app (`http://localhost:8501`):
-
-```bash
-# Option 1: FastAPI + HTML/JS Web App (Port 8000)
-python app.py
-
-# Option 2: Streamlit Web App with Identical Dark-Mode UI & Graphics (Port 8501)
 streamlit run streamlit_app.py
 ```
 
-- **Local URL**: `http://localhost:8000`
-- **Shareable public HTTPS link from localhost (port forwarding)**:
-  1. **Cloudflare Quick Tunnel (no account required)**:
-     ```bash
-     cloudflared tunnel --url http://localhost:8000
-     ```
-  2. **VS Code Ports panel**: Open the **Ports** tab in VS Code, forward port `8000`, and set its visibility to **Public**.
-
-## Benchmark Metrics (Out-of-Distribution Scaffold Split)
-
-Metrics below reflect the Bemis-Murcko scaffold split evaluation (`outputs/evaluation_report.json`) for the pure `pKi` 3-model ensemble (`XGBoost + LightGBM + Random Forest`).
-
-<!-- BENCHMARKS_TABLE -->
-All metrics below were generated from a single reproducible run (`run_id: ADENO_20261217_161842_954a24`) using **4 independent per-subtype feature scalers** (`models/precise/scaler_A1.pkl`, `scaler_A2A.pkl`, `scaler_A2B.pkl`, `scaler_A3.pkl`, each fitted strictly on that subtype's training split), **5-fold scaffold-grouped (`GroupKFold`) MAPIE Jackknife+ conformal prediction**, and **5-fold scaffold-grouped out-of-fold NNLS consensus weights** (`XGBoost + LightGBM`, with `RandomForest = 0.0` retained as a comparator baseline; `models/precise/consensus_weights.json`). Raw equilibrium binding (`Ki`/`Kd`) exports (`44,880` overlapping rows across GPCRdb `19,357`, ChEMBL API `18,002`, and ChEMBL Parents `7,521`) were deduplicated after salt-stripping, charge neutralization, and conflict filtering (`106` discordant groups dropped) into `16,355` unique `(molecule, subtype)` pairs across `9,015` unique molecules (`3,272` Bemis-Murcko scaffolds; `4,674` multi-subtype ligands; `3,853` weak entries with `pKi < 6.0`; `KI = 16,158`, `KD = 197`), partitioned strictly `80/20` with zero scaffold overlap (`2,641` train / `631` test scaffolds; `13,082` train / `3,273` test pairs).
-
-| Target / Scope | Train N | Test N | Consensus R² (95% Boot CI) | XGB / LGB / RF R² | 5-NN Tan. R² | Spearman ρ | Consensus MAE | Consensus RMSE | 90% Coverage (Mean Width) |
-| --- | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: | --- |
-| Human A1 (`A1_pki.csv`) | 3,686 | 890 | 0.504 (0.380–0.598) | 0.504 / 0.490 / 0.278 | 0.347 | 0.719 | 0.589 | 0.765 | 90.8% (2.56) |
-| Human A2A (`A2A_pki.csv`) | 4,305 | 1,066 | 0.657 (0.589–0.716) | 0.659 / 0.648 / 0.518 | 0.625 | 0.811 | 0.539 | 0.706 | 91.1% (2.45) |
-| Human A2B (`A2B_pki.csv`) | 1,531 | 471 | 0.724 (0.597–0.794) | 0.724 / 0.720 / 0.632 | 0.634 | 0.832 | 0.521 | 0.655 | 91.9% (2.29) |
-| Human A3 (`A3_pki.csv`) | 3,560 | 846 | 0.592 (0.483–0.666) | 0.592 / 0.583 / 0.437 | 0.473 | 0.762 | 0.568 | 0.727 | 93.9% (2.71) |
-| **Overall Pooled** | **13,082** | **3,273** | **0.621 (0.563–0.670)** | **0.622 / 0.612 / 0.468** | **0.529** | **0.789** | **0.558** | **0.721** | **91.8% (2.52)** |
-
-Baselines on the identical holdout split (`N = 3,273`): Training Mean (`R² = 0.000`, `MAE = 0.961`, `RMSE = 1.171`), 1-NN ECFP4 Tanimoto (`R² = 0.356`, `MAE = 0.685`), 5-NN ECFP4 Tanimoto (`R² = 0.529`, `MAE = 0.609`). Active-versus-weak discrimination (`pKi >= 6.0` among assayed `Ki/Kd` records): pooled `ROC-AUC = 0.902`.
-<!-- /BENCHMARKS_TABLE -->
-
-## Reproducibility & Pipeline
-
-To run the full pure `pKi` curation, 3-model ensemble training, 5-fold MAPIE conformal calibration, Y-randomization, TreeSHAP, and scaffold-split evaluation pipeline, followed by the automated test suite:
-
-```bash
-# 1. Run full curation, training, calibration, and evaluation pipeline
-python -m src.run_pipeline
-
-# 2. Run automated tests
-pytest
-```
-
-## Repository Layout
-
-```text
-Adenosine_Receptor_Profiler-main/
-├── app.py                  # FastAPI web server and REST API entrypoint
-├── web/                    # HTML/CSS/JS frontend application
-├── environment.yml         # Conda Python 3.12 environment specification (conda-forge)
-├── requirements.txt        # Core runtime Python dependencies
-├── pyproject.toml          # Package metadata, optional extras, ruff/mypy/pytest config
-├── README.md               # Project documentation
-├── LICENSE                 # MIT License
-├── src/                    # Curation, featurization, training, evaluation, and inference
-│   ├── presets.py          # Curated reference ligands and GPCRdb/PDB structure metadata
-│   ├── analysis.py         # Nearest-neighbor lookup and local TreeSHAP helpers
-│   └── models/             # Ensemble loaders, conformal scaling, ADMET, and SMARTS screens
-├── data/
-│   ├── raw/                # GPCRdb_*.xlsx and raw ChEMBL source files
-│   └── processed/          # A1_pki.csv, A2A_pki.csv, A2B_pki.csv, A3_pki.csv, train_fps.pkl
-├── models/                 # Trained XGBoost, LightGBM, Random Forest models and scaler
-├── outputs/                # Evaluation JSONs, Y-randomization, SHAP, and diagnostics
-└── tests/                  # Pytest unit and integration suite
-```
+Legacy v1/v2 design docs are preserved in `docs/v2/` for reference and are not cited as implemented v3 methods.
 
 ## License
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+MIT License. See [LICENSE](LICENSE).

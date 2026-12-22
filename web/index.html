@@ -21,7 +21,7 @@
         <div class="brand-mark" aria-hidden="true">AR</div>
         <div>
           <h1 class="brand-title">Adenosine Receptor Profiler</h1>
-          <p class="brand-subtitle">Conformal Multi-Target pKi Ensemble (Human A1, A2A, A2B, A3)</p>
+          <p class="brand-subtitle">v3 Pure-Modality Research Platform (Human A1, A2A, A2B, A3 &middot; 0/12 Decision-Grade)</p>
         </div>
       </div>
 
@@ -85,22 +85,21 @@
             Scientists</h2>
         </div>
         <p class="muted-note" style="font-size:14px; line-height:1.6;">
-          <strong>How is it calibrated?</strong> Two strictly separated, leak-free multi-target QSAR suites trained on
-          curated human ChEMBL &amp; GPCRdb bioactivities using 80/20 Bemis-Murcko scaffold splitting and 4 independent
-          per-subtype scalers:
+          <strong>How is it calibrated?</strong> Pure-modality v3 models trained on an immutable offline snapshot of
+          human ChEMBL &amp; GPCRdb bioactivities using a single global connected-component split (tautomer/InChIKey14 +
+          Murcko scaffold, 0 overlap across 6 identity keys) with per-subtype preprocessing:
         </p>
         <ul class="guide-list">
-          <li><strong>Dual Assay Separation:</strong> <em>Model 1</em> predicts pure thermodynamic equilibrium affinity
-            (<code>pKi / pKd</code>, 16,355 human pairs); <em>Model 2</em> independently predicts
-            functional/displacement potency (<code>pIC50 / pEC50</code>).</li>
-          <li><strong>Uncertainty &amp; OECD Applicability Domain:</strong> Validation-weighted consensus of XGBoost,
-            LightGBM, and Random Forest wrapped in 5-fold MAPIE Jackknife+ conformal intervals (90% nominal coverage)
-            with Morgan ECFP4 Tanimoto domain gating.</li>
-          <li><strong>Interpretability &amp; Structure-Based CADD:</strong> Inspect local TreeSHAP substituent drivers,
-            top-5 nearest experimental training analogs, 3D MMFF94 ligand conformers (<code>.sdf/.pdb</code>), and 12
-            prepared local active/inactive GPCRdb receptor structures (<code>.pdb</code>).</li>
+          <li><strong>Strict Assay Separation:</strong> <em>Binding Ki/Kd</em> (assay_type=B) is modeled separately from
+            <em>Functional EC50 - direction unverified</em> and <em>Functional IC50 - direction unverified</em> (assay_type=F).
+            Apparent binding IC50 is quarantined and never pooled.</li>
+          <li><strong>Marginal-Only Uncertainty &amp; Open Blockers:</strong> Active candidates are Ridge, XGBoost, and
+            LightGBM (Random Forest has 0.0 weight on all binding subtypes). Currently <strong>0/12 cells are
+            decision-grade</strong> due to tail under-coverage and 2-DOF empirical recalibration reuse.</li>
+          <li><strong>Abstention Policy:</strong> Functional cells that are underpowered or fail utility vs the 5-NN
+            baseline (including <strong>A2B EC50</strong>, dR2 = -0.324 vs 5-NN) are abstained and excluded from ranking.</li>
           <li><strong>Virtual Screening:</strong> Upload up to 250 compounds in <em>Batch Virtual Screening</em>
-            (CSV/TSV/SMI, with or without headers) to rank hits by potency, selectivity, and Pfizer CNS-MPO.</li>
+            (CSV/TSV/SMI, with or without headers) for exploratory research triage only.</li>
         </ul>
       </div>
     </div>
@@ -137,6 +136,13 @@
       <div id="db-lookup-banner" class="db-banner hidden" aria-live="polite"></div>
 
       <div id="single-results-shell" class="results-shell hidden">
+        <div class="caveat-banner">
+          <strong>Research-Only v3 Status (0/12 Decision-Grade Cells):</strong> All 90% intervals are
+          <strong>marginal only</strong> (tail under-coverage remains on A1 &ge;7.5, A2B &lt;6.0, A3 &lt;6.0).
+          Cells with 2-DOF recalibration (A2A, A2B, A3) are <strong>empirical calibration only</strong>, not
+          finite-sample conformal guarantees. Functional tasks are <strong>direction unverified</strong>; 5/8 functional
+          cells abstain (including A2B EC50, which fails utility vs 5-NN).
+        </div>
         <div class="subtab-nav" role="tablist" aria-label="Molecule Analysis Clusters">
           <button type="button" class="subtab-btn active" role="tab" aria-selected="true" data-subtab="overview">Potency
             &amp; Selectivity</button>
@@ -172,9 +178,8 @@
 
           <div class="card">
             <div class="card-header">
-              <h2 class="card-title">Model 1: Equilibrium Binding Affinity (pKi / pKd)</h2>
-              <span class="muted-note">Trained strictly on Human Ki &amp; Kd (Validation-Weighted Consensus + 90% MAPIE
-                Intervals)</span>
+              <h2 class="card-title">Equilibrium Binding (Ki/Kd) — Candidate Breakdown</h2>
+              <span class="muted-note">Pure assay_type=B (Active Ridge / XGBoost / LightGBM only; RF=0.0 wt)</span>
             </div>
             <div class="table-wrap">
               <table class="data-table" id="model-comparison-table">
@@ -194,19 +199,39 @@
 
           <div class="card">
             <div class="card-header">
-              <h2 class="card-title">Model 2 (Use Case A): Functional &amp; Displacement Potency (pIC50 / pEC50)</h2>
-              <span class="muted-note">Trained on Human IC50 &amp; EC50 assays (Validation-Weighted Consensus + 90%
-                MAPIE Intervals)</span>
+              <h2 class="card-title">Functional EC50 - direction unverified</h2>
+              <span class="muted-note">Pure assay_type=F EC50 only (not pooled with IC50 or binding; excluded from ranking)</span>
             </div>
             <div class="table-wrap">
-              <table class="data-table" id="functional-comparison-table">
+              <table class="data-table" id="functional-ec50-table">
                 <thead>
                   <tr>
-                    <th>Model / Source</th>
-                    <th>A1 (pIC50/pEC50)</th>
-                    <th>A2A (pIC50/pEC50)</th>
-                    <th>A2B (pIC50/pEC50)</th>
-                    <th>A3 (pIC50/pEC50)</th>
+                    <th>Subtype</th>
+                    <th>Status / Readiness</th>
+                    <th>Prediction (pEC50)</th>
+                    <th>90% Interval (Marginal/Empirical)</th>
+                    <th>Confidence &amp; AD</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Functional IC50 - direction unverified</h2>
+              <span class="muted-note">Pure assay_type=F IC50 only (not pooled with EC50 or binding; excluded from ranking)</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table" id="functional-ic50-table">
+                <thead>
+                  <tr>
+                    <th>Subtype</th>
+                    <th>Status / Readiness</th>
+                    <th>Prediction (pIC50)</th>
+                    <th>90% Interval (Marginal/Empirical)</th>
+                    <th>Confidence &amp; AD</th>
                   </tr>
                 </thead>
                 <tbody></tbody>
@@ -569,7 +594,7 @@
         <div class="two-col-grid">
           <div class="card">
             <div class="card-header">
-              <h2 class="card-title">Holdout Performance by Subtype (Scaffold Split)</h2>
+              <h2 class="card-title">Primary Binding Ki/Kd Holdout Metrics (Global Connected-Component Split)</h2>
             </div>
             <div class="table-wrap">
               <table class="data-table" id="bench-subtype-table">
@@ -577,15 +602,13 @@
                   <tr>
                     <th>Subtype</th>
                     <th>Test N</th>
-                    <th>Consensus R2</th>
+                    <th>Consensus R2 (95% CI)</th>
                     <th>Spearman</th>
                     <th>MAE</th>
-                    <th>RMSE</th>
-                    <th>XGB R2</th>
-                    <th>LGB R2</th>
-                    <th>RF R2</th>
-                    <th>Baseline R2</th>
-                    <th>90% Cov.</th>
+                    <th>5-NN R2</th>
+                    <th>Paired dR2 (p)</th>
+                    <th>Marg. 90% Cov (Width)</th>
+                    <th>Status / Claim</th>
                   </tr>
                 </thead>
                 <tbody></tbody>
@@ -595,7 +618,7 @@
 
           <div class="card">
             <div class="card-header">
-              <h2 class="card-title">Grouped R2 Comparison Across Models</h2>
+              <h2 class="card-title">Consensus vs 5-NN Chiral Tanimoto R2</h2>
             </div>
             <div id="bench-r2-bar-chart" class="chart-box-md"></div>
           </div>
@@ -603,7 +626,7 @@
 
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">Empirical Holdout Parity &amp; Residual Diagnostics</h2>
+            <h2 class="card-title">Empirical Holdout Parity &amp; Residual Diagnostics (v3 Binding Ki/Kd)</h2>
             <div class="btn-row">
               <label for="parity-subtype-filter" class="field-label-inline">Subtype:</label>
               <select id="parity-subtype-filter" class="input-control input-sm">
@@ -613,12 +636,10 @@
                 <option value="A2B">A2B</option>
                 <option value="A3">A3</option>
               </select>
-              <label for="parity-model-filter" class="field-label-inline">Model:</label>
+              <label for="parity-model-filter" class="field-label-inline">Prediction:</label>
               <select id="parity-model-filter" class="input-control input-sm">
-                <option value="y_pred_consensus">Consensus</option>
-                <option value="y_pred_xgb">XGBoost</option>
-                <option value="y_pred_lgb">LightGBM</option>
-                <option value="y_pred_rf">Random Forest</option>
+                <option value="y_pred_cal">Consensus (Calibrated)</option>
+                <option value="y_pred_raw">Consensus (Raw)</option>
               </select>
             </div>
           </div>
@@ -628,53 +649,30 @@
           </div>
         </div>
 
-        <div class="two-col-grid">
-          <div class="card">
-            <div class="card-header">
-              <h2 class="card-title">Conformal Calibration Quartiles (Q1 - Q4)</h2>
-              <span class="muted-note">Empirical MAE and 90% coverage stratified by predicted uncertainty</span>
-            </div>
-            <div class="table-wrap">
-              <table class="data-table" id="bench-calibration-table">
-                <thead>
-                  <tr>
-                    <th>Quartile</th>
-                    <th>N</th>
-                    <th>Mean Std</th>
-                    <th>Empirical MAE</th>
-                    <th>90% Coverage</th>
-                  </tr>
-                </thead>
-                <tbody></tbody>
-              </table>
-            </div>
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Open Blockers &amp; Limitations (v3)</h2>
+            <span class="badge badge-amber">0/12 Decision-Grade Cells</span>
           </div>
-
-          <div class="card">
-            <div class="card-header">
-              <h2 class="card-title">Uncertainty Quartile Calibration Chart</h2>
-            </div>
-            <div id="bench-calibration-chart" class="chart-box-sm"></div>
-          </div>
+          <div id="bench-blockers-list" class="card-body"></div>
         </div>
 
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">Curated Dataset Diagnostics</h2>
-            <span class="muted-note" id="diag-assay-breakdown">Assay type breakdown</span>
+            <h2 class="card-title">Canonical Endpoint Summary (Offline Frozen Snapshot Option A+)</h2>
+            <span class="muted-note" id="diag-assay-breakdown">Row conservation verified</span>
           </div>
           <div class="kpi-grid" id="diag-kpi-grid"></div>
           <div class="table-wrap mt-sm">
             <table class="data-table" id="diag-subtype-table">
               <thead>
                 <tr>
+                  <th>Task</th>
                   <th>Subtype</th>
-                  <th>Records</th>
-                  <th>Min pKi</th>
-                  <th>Median pKi</th>
-                  <th>Mean pKi</th>
-                  <th>Max pKi</th>
-                  <th>Weak / Inactive (&lt; 6.0)</th>
+                  <th>Entities</th>
+                  <th>Scaffolds</th>
+                  <th>Verified Conf%</th>
+                  <th>Readiness Tier</th>
                 </tr>
               </thead>
               <tbody></tbody>
@@ -682,51 +680,37 @@
           </div>
         </div>
 
-        <div class="two-col-grid">
-          <div class="card">
-            <div class="card-header">
-              <h2 class="card-title">Global TreeSHAP Top Features</h2>
-              <select id="global-shap-subtype" class="input-control input-sm">
-                <option value="A1">A1</option>
-                <option value="A2A" selected>A2A</option>
-                <option value="A2B">A2B</option>
-                <option value="A3">A3</option>
-              </select>
-            </div>
-            <div id="bench-global-shap-chart" class="chart-box-md"></div>
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">100-Iteration Y-Randomization (Matched XGBoost Baseline Only)</h2>
+            <select id="yrand-subtype" class="input-control input-sm">
+              <option value="A1">A1</option>
+              <option value="A2A" selected>A2A</option>
+              <option value="A2B">A2B</option>
+              <option value="A3">A3</option>
+            </select>
           </div>
-
-          <div class="card">
-            <div class="card-header">
-              <h2 class="card-title">20-Fold Y-Randomization Control</h2>
-              <select id="yrand-subtype" class="input-control input-sm">
-                <option value="A1">A1</option>
-                <option value="A2A" selected>A2A</option>
-                <option value="A2B">A2B</option>
-                <option value="A3">A3</option>
-              </select>
-            </div>
-            <div id="bench-yrand-chart" class="chart-box-md"></div>
-            <div id="bench-yrand-meta" class="muted-note mt-sm"></div>
-          </div>
+          <div id="bench-yrand-chart" class="chart-box-md"></div>
+          <div id="bench-yrand-meta" class="muted-note mt-sm"></div>
         </div>
 
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">Verified Artifact Downloads</h2>
-            <span class="muted-note">Direct download of curated datasets, evaluation metrics, and holdout
-              predictions</span>
+            <h2 class="card-title">Verified v3 Artifact Downloads</h2>
+            <span class="muted-note">Direct download of v3 canonical data, evaluation reports, provenance, and audit JSONs</span>
           </div>
           <div class="download-grid" id="artifact-download-grid">
-            <a class="dl-chip" href="/api/download/A1_pki.csv" download>A1_pki.csv</a>
-            <a class="dl-chip" href="/api/download/A2A_pki.csv" download>A2A_pki.csv</a>
-            <a class="dl-chip" href="/api/download/A2B_pki.csv" download>A2B_pki.csv</a>
-            <a class="dl-chip" href="/api/download/A3_pki.csv" download>A3_pki.csv</a>
-            <a class="dl-chip" href="/api/download/evaluation_report.json" download>evaluation_report.json</a>
-            <a class="dl-chip" href="/api/download/holdout_predictions.csv" download>holdout_predictions.csv</a>
-            <a class="dl-chip" href="/api/download/dataset_diagnostics.json" download>dataset_diagnostics.json</a>
-            <a class="dl-chip" href="/api/download/training_summary.json" download>training_summary.json</a>
-            <a class="dl-chip" href="/api/download/global_split.json" download>global_split.json</a>
+            <a class="dl-chip" href="/api/download/evaluation_report_v3.json" download>evaluation_report_v3.json</a>
+            <a class="dl-chip" href="/api/download/provenance_v3.json" download>provenance_v3.json</a>
+            <a class="dl-chip" href="/api/download/y_randomization_v3.json" download>y_randomization_v3.json</a>
+            <a class="dl-chip" href="/api/download/phase2_sensitivity.json" download>phase2_sensitivity.json</a>
+            <a class="dl-chip" href="/api/download/sanity_checks_v3.json" download>sanity_checks_v3.json</a>
+            <a class="dl-chip" href="/api/download/phase4_independent_audit.json" download>phase4_independent_audit.json</a>
+            <a class="dl-chip" href="/api/download/holdout_predictions_v3.parquet" download>holdout_predictions_v3.parquet</a>
+            <a class="dl-chip" href="/api/download/global_split_v3.json" download>global_split_v3.json</a>
+            <a class="dl-chip" href="/api/download/endpoint_summary.json" download>endpoint_summary.json</a>
+            <a class="dl-chip" href="/api/download/filter_audit.json" download>filter_audit.json</a>
+            <a class="dl-chip" href="/api/download/canonical_endpoints.parquet" download>canonical_endpoints.parquet</a>
           </div>
         </div>
       </div>
@@ -734,8 +718,7 @@
   </main>
 
   <footer class="app-footer">
-    <span>Adenosine Receptor Profiler &middot; <span id="app-version-tag" class="mono">v2.0.0</span> &middot; Conformal
-      Multi-Target pKi Platform (Human A1, A2A, A2B, A3)</span>
+    <span>Adenosine Receptor Profiler &middot; <span id="app-version-tag" class="mono">v3.0.0</span> &middot; v3 Pure-Modality Research Platform (Human A1, A2A, A2B, A3 &middot; 0/12 Decision-Grade)</span>
     <span>Research use only. Experimental assay confirmation required for pharmacological claims.</span>
   </footer>
 </body>

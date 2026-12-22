@@ -1,0 +1,53 @@
+{
+  "schema": "adeno-phase4-independent-audit/v3",
+  "run_id": "ADENO_V3_20261222_144241_1429bb",
+  "n_checks": 26,
+  "n_passed": 26,
+  "all_passed": true,
+  "checks": {
+    "raw_snapshot_sha256_immutable": true,
+    "row_conservation_exact_54702": true,
+    "binding_modality_pure_B": true,
+    "functional_modality_pure_F": true,
+    "zero_ic50_ec50_pooling": true,
+    "censored_never_exact_points": true,
+    "split_zero_overlap_all_6_keys": true,
+    "e2e_bundle_reload_matches_holdout_parquet": true,
+    "zero_cells_decision_grade_while_blockers_open": true,
+    "all_recal_reuse_cells_flagged_as_blocker": true,
+    "all_test_tail_undercov_cells_flagged": true,
+    "all_functional_labels_direction_unverified": true,
+    "paired_bootstrap_vs_5nn_present": true,
+    "single_run_id_across_all_v3_artifacts": true,
+    "all_provenance_sha256_match": true,
+    "ki_utils_strictly_monotonic_decreasing": true,
+    "admet_zwitterion_lowers_logd": true,
+    "efficacy_no_fake_probability_key": true,
+    "safety_ood_unknown_and_retains_pde_alert": true,
+    "interaction_rejects_plain_aniline": true,
+    "selectivity_overlapping_ci_not_called_selective": true,
+    "a2b_ec50_abstained_fails_utility_vs_baseline": true,
+    "recal_cells_labeled_empirical_not_conformal": true,
+    "predictor_v3_api_contract_valid": true,
+    "legacy_root_outputs_archived": true,
+    "archived_outputs_unreachable_in_code": true
+  },
+  "details": {
+    "e2e_recomputation": {
+      "bundles_checked": 10,
+      "max_abs_err_mu": 1.7763568394002505e-15,
+      "max_abs_err_iv": 3.552713678800501e-15
+    },
+    "provenance_hash_mismatches": [],
+    "archive_code_references": []
+  },
+  "unresolved_blockers": [
+    "Tail conditional coverage under-covers on binding_ki_kd A1 >=7.5 (81.7%), A3 <6.0 (78.9%), and A2B <6.0 (84.4%). All 90% conformal claims are strictly marginal.",
+    "functional_ec50/A2B is abstained (abstain_fails_utility_vs_baseline, dR2 = -0.324 vs 5-NN baseline) and excluded from ranking.",
+    "Weak/small/low-confidence functional cells (A2B IC50, A3 IC50, A1 EC50 n_calib=49) are labeled experimental_not_decision_grade, never decision-grade validated.",
+    "2-DOF linear recalibration (a, b) was refitted on train_calib before quantile computation on train_calib for cells where recal_adopted=True (A2A, A2B, A3, func_ec50/A2B); those cells provide empirical calibration only, not finite-sample conformal guarantees, until separated in a 3-way fit/recal/calib split in v4.",
+    "AD thresholds were calibrated on train_calib (no feedback into conformal quantiles, but not independent of calibration data); move AD calibration to train_fit OOF in v4.",
+    "Y-randomization (100 iterations, p=0.0099) covers a single matched XGBoost baseline only, not the full multi-family consensus.",
+    "Offline ChEMBL snapshot lacks assay_description/pathway metadata (functional direction unverified), full confidence_score coverage, > censored inactives, and [L]/Kd_ligand for Cheng-Prusoff conversion."
+  ]
+}

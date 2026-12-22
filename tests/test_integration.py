@@ -132,14 +132,20 @@ class TestPipelineEndToEnd:
     def test_single_prediction_returns_all_fields(self):
         result = predict("Nc1nc(NCCc2ccc(O)cc2)nc2nc(-c3ccco3)nn12")
         expected_keys = {
+            "api_schema_version",
+            "run_id",
+            "prediction_source",
+            "decision_grade_cells_count",
             "predictions",
             "uncertainty",
             "intervals",
             "ki_values",
+            "binding_cells",
             "best_target",
             "target_hits",
             "selectivity_spectrum",
             "applicability_domain",
+            "applicability_domain_by_subtype",
             "functional_efficacy",
             "pocket_interactions",
             "safety_profile",
@@ -148,19 +154,18 @@ class TestPipelineEndToEnd:
             "in_database",
             "db_status",
             "db_value",
-            "source",
+            "functional_endpoints",
         }
         missing = expected_keys - set(result.keys())
         assert not missing, f"Missing keys in predict() result: {missing}"
-
-        for model_name in ("XGBoost", "LightGBM", "RandomForest", "Consensus"):
-            assert model_name in result["predictions"]
-            for st in SUBTYPES:
-                val = result["predictions"][model_name][st]
-                assert np.isfinite(val)
+        assert result["decision_grade_cells_count"] == 0
+        assert result["prediction_source"] == "ml_consensus"
+        assert "Consensus" in result["predictions"]
+        for st in SUBTYPES:
+            assert np.isfinite(result["predictions"]["Consensus"][st])
 
         assert result["best_target"] in SUBTYPES
-        assert result["db_status"] in ("training", "test", "de_novo")
+        assert result["db_status"] in ("train_fit", "train_calib", "test", "de_novo")
 
     def test_invalid_smiles_raises(self):
         with pytest.raises(ValueError, match="Invalid SMILES"):
@@ -168,18 +173,17 @@ class TestPipelineEndToEnd:
 
     def test_prediction_has_conformal_intervals(self):
         result = predict("Nc1nc(NCCc2ccc(O)cc2)nc2nc(-c3ccco3)nn12")
-        for model_name in ("XGBoost", "LightGBM", "Consensus"):
-            intervals = result["intervals"][model_name]
-            preds = result["predictions"][model_name]
-            for st in SUBTYPES:
-                iv = intervals[st]
-                pred = preds[st]
-                assert iv["lower"] <= pred <= iv["upper"]
-                assert iv["width"] > 0.0
+        intervals = result["intervals"]["Consensus"]
+        preds = result["predictions"]["Consensus"]
+        for st in SUBTYPES:
+            iv = intervals[st]
+            pred = preds[st]
+            assert iv["lower"] <= pred <= iv["upper"]
+            assert iv["width"] > 0.0
 
     def test_de_novo_molecule_status(self):
         result = predict("CC(=O)Oc1ccccc1C(=O)O")
         assert result["db_status"] == "de_novo"
         assert result["in_database"] is False
         assert result["db_value"] is None
-        assert result["source"] == "model"
+        assert result["prediction_source"] == "ml_consensus"

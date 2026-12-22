@@ -54,7 +54,9 @@ class TestFastAPIEndpoints:
     def test_health_and_presets_endpoints(self):
         health = api_health()
         assert health["status"] == "ok"
-        assert set(health["models"]) == {"XGBoost", "LightGBM", "RandomForest", "Consensus"}
+        assert health["version"] == "3.0.0"
+        assert health["decision_grade_cells_count"] == 0
+        assert health["schema"] == "adeno-api/v3"
 
         presets_payload = api_presets()
         assert len(presets_payload["presets"]) == 12
@@ -64,17 +66,23 @@ class TestFastAPIEndpoints:
     def test_predict_endpoint_on_zm241385_and_invalid_smiles(self):
         zm_smiles = PRESETS["ZM241385"]["smiles"]
         res = api_predict(PredictRequest(smiles=zm_smiles, threshold=6.0))
+        assert res["api_schema_version"] == "3.0.0"
+        assert res["prediction_source"] == "ml_consensus"
+        assert res["decision_grade_cells_count"] == 0
         assert res["in_database"] is True
-        assert res["db_status"] in ("training", "test")
+        assert res["db_status"] in ("train_fit", "train_calib", "test")
         assert res["db_value"]["A2A"] >= 8.0
 
-        for m_name in ("XGBoost", "LightGBM", "RandomForest", "Consensus"):
-            assert m_name in res["predictions"]
-            for st in SUBTYPES:
-                pred = res["predictions"][m_name][st]
-                iv = res["intervals"][m_name][st]
-                assert math.isfinite(pred)
-                assert iv["lower"] <= pred <= iv["upper"]
+        for st in SUBTYPES:
+            pred = res["predictions"]["Consensus"][st]
+            iv = res["intervals"]["Consensus"][st]
+            assert math.isfinite(pred)
+            assert iv["lower"] <= pred <= iv["upper"]
+
+        a2b_ec = res["functional_endpoints"]["functional_ec50"]["cells"]["A2B"]
+        assert a2b_ec["abstained"] is True
+        assert a2b_ec["status"] == "abstain_fails_utility_vs_baseline"
+        assert a2b_ec["prediction"] is None
 
         assert isinstance(res["svg_2d"], str) and "<svg" in res["svg_2d"]
         assert res["qed_profile"]["veber_pass"] is True
@@ -111,21 +119,23 @@ class TestFastAPIEndpoints:
 
     def test_benchmarks_provenance_and_download_whitelist(self):
         bm = api_benchmarks()
-        eval_rep = bm["evaluation_report"]
-        diag = bm["dataset_diagnostics"]
+        eval_rep = bm["evaluation_report_v3"]
+        es = bm["endpoint_summary"]
         assert eval_rep is not None
-        assert diag is not None
-        assert eval_rep["assay_filter"] == "Ki and Kd only (pKi)"
-        assert eval_rep["overall"]["spearman_rho"] > 0.70
-        assert eval_rep["overall"]["r2"] > 0.50
-        assert diag["standard_type_breakdown"] == {"KI": 16158, "KD": 197}
-        assert len(bm["holdout_predictions"]) == 3273
+        assert es is not None
+        assert eval_rep["schema"] == "adeno-evaluation-report/v3"
+        assert eval_rep["cells"]["functional_ec50"]["A2B"]["readiness_tier"] == "abstain_fails_utility_vs_baseline"
+        assert eval_rep["cells"]["functional_ec50"]["A2B"]["excluded_from_ranking"] is True
+        assert es["total_canonical_rows"] == 20418
+        assert len(bm["holdout_predictions_v3"]) == 3168
+        assert bm["y_randomization_v3"]["n_iterations"] == 100
 
         prov = api_provenance()
         assert prov["version"] == fastapi_app.APP_VERSION
-        assert len(prov["artifacts"]) >= 12
+        assert prov["schema"] == "adeno-provenance/v3"
+        assert len(prov["artifact_sha256"]) >= 30
 
-        for name in ("A1_pki.csv", "A2A_pki.csv", "A2B_pki.csv", "A3_pki.csv", "evaluation_report.json"):
+        for name in ("evaluation_report_v3.json", "provenance_v3.json", "endpoint_summary.json", "global_split_v3.json"):
             dl = api_download(name)
             assert Path(dl.path).is_file()
 

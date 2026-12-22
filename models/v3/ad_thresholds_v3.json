@@ -1,0 +1,206 @@
+{
+  "run_id": "ADENO_V3_20261222_144241_1429bb",
+  "calibrated_on": "train_calib_only",
+  "cells": {
+    "binding_ki_kd:A1": {
+      "tanimoto_in_domain_min": 0.35,
+      "calib_bands": {
+        "ge_0.35": {
+          "n_calib": 735,
+          "calib_mae": 0.6009,
+          "calib_cov90": 0.9102
+        },
+        "ge_0.45": {
+          "n_calib": 722,
+          "calib_mae": 0.5888,
+          "calib_cov90": 0.9141
+        },
+        "ge_0.55": {
+          "n_calib": 648,
+          "calib_mae": 0.5848,
+          "calib_cov90": 0.9105
+        }
+      }
+    },
+    "binding_ki_kd:A2A": {
+      "tanimoto_in_domain_min": 0.35,
+      "calib_bands": {
+        "ge_0.35": {
+          "n_calib": 851,
+          "calib_mae": 0.5732,
+          "calib_cov90": 0.9095
+        },
+        "ge_0.45": {
+          "n_calib": 836,
+          "calib_mae": 0.5676,
+          "calib_cov90": 0.9127
+        },
+        "ge_0.55": {
+          "n_calib": 748,
+          "calib_mae": 0.5499,
+          "calib_cov90": 0.9091
+        }
+      }
+    },
+    "binding_ki_kd:A2B": {
+      "tanimoto_in_domain_min": 0.35,
+      "calib_bands": {
+        "ge_0.35": {
+          "n_calib": 293,
+          "calib_mae": 0.5406,
+          "calib_cov90": 0.9215
+        },
+        "ge_0.45": {
+          "n_calib": 278,
+          "calib_mae": 0.5396,
+          "calib_cov90": 0.9173
+        },
+        "ge_0.55": {
+          "n_calib": 245,
+          "calib_mae": 0.5341,
+          "calib_cov90": 0.9184
+        }
+      }
+    },
+    "binding_ki_kd:A3": {
+      "tanimoto_in_domain_min": 0.35,
+      "calib_bands": {
+        "ge_0.35": {
+          "n_calib": 737,
+          "calib_mae": 0.6047,
+          "calib_cov90": 0.9077
+        },
+        "ge_0.45": {
+          "n_calib": 722,
+          "calib_mae": 0.6031,
+          "calib_cov90": 0.9072
+        },
+        "ge_0.55": {
+          "n_calib": 665,
+          "calib_mae": 0.6046,
+          "calib_cov90": 0.9023
+        }
+      }
+    },
+    "functional_ec50:A1": {
+      "tanimoto_in_domain_min": 0.35,
+      "calib_bands": {
+        "ge_0.35": {
+          "n_calib": 47,
+          "calib_mae": 0.5157,
+          "calib_cov90": 0.9362
+        },
+        "ge_0.45": {
+          "n_calib": 47,
+          "calib_mae": 0.5157,
+          "calib_cov90": 0.9362
+        },
+        "ge_0.55": {
+          "n_calib": 44,
+          "calib_mae": 0.5389,
+          "calib_cov90": 0.9318
+        }
+      }
+    },
+    "functional_ec50:A2A": {
+      "tanimoto_in_domain_min": 0.55,
+      "calib_bands": {
+        "ge_0.35": {
+          "n_calib": 49,
+          "calib_mae": 0.9285,
+          "calib_cov90": 0.898
+        },
+        "ge_0.45": {
+          "n_calib": 49,
+          "calib_mae": 0.9285,
+          "calib_cov90": 0.898
+        },
+        "ge_0.55": {
+          "n_calib": 44,
+          "calib_mae": 0.774,
+          "calib_cov90": 0.9545
+        }
+      }
+    },
+    "functional_ec50:A2B": {
+      "tanimoto_in_domain_min": 0.35,
+      "calib_bands": {
+        "ge_0.35": {
+          "n_calib": 34,
+          "calib_mae": 0.6566,
+          "calib_cov90": 0.9706
+        },
+        "ge_0.45": {
+          "n_calib": 34,
+          "calib_mae": 0.6566,
+          "calib_cov90": 0.9706
+        },
+        "ge_0.55": {
+          "n_calib": 29,
+          "calib_mae": 0.6065,
+          "calib_cov90": 1.0
+        }
+      }
+    },
+    "functional_ic50:A2A": {
+      "tanimoto_in_domain_min": 0.35,
+      "calib_bands": {
+        "ge_0.35": {
+          "n_calib": 59,
+          "calib_mae": 0.6127,
+          "calib_cov90": 0.8983
+        },
+        "ge_0.45": {
+          "n_calib": 55,
+          "calib_mae": 0.6283,
+          "calib_cov90": 0.8909
+        },
+        "ge_0.55": {
+          "n_calib": 46,
+          "calib_mae": 0.6601,
+          "calib_cov90": 0.8696
+        }
+      }
+    },
+    "functional_ic50:A2B": {
+      "tanimoto_in_domain_min": 0.35,
+      "calib_bands": {
+        "ge_0.35": {
+          "n_calib": 61,
+          "calib_mae": 0.5673,
+          "calib_cov90": 0.9344
+        },
+        "ge_0.45": {
+          "n_calib": 54,
+          "calib_mae": 0.5798,
+          "calib_cov90": 0.9259
+        },
+        "ge_0.55": {
+          "n_calib": 49,
+          "calib_mae": 0.5897,
+          "calib_cov90": 0.9184
+        }
+      }
+    },
+    "functional_ic50:A3": {
+      "tanimoto_in_domain_min": 0.35,
+      "calib_bands": {
+        "ge_0.35": {
+          "n_calib": 39,
+          "calib_mae": 0.7322,
+          "calib_cov90": 0.9487
+        },
+        "ge_0.45": {
+          "n_calib": 33,
+          "calib_mae": 0.6576,
+          "calib_cov90": 0.9697
+        },
+        "ge_0.55": {
+          "n_calib": 29,
+          "calib_mae": 0.5703,
+          "calib_cov90": 1.0
+        }
+      }
+    }
+  }
+}

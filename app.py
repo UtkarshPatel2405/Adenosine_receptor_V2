@@ -1,13 +1,13 @@
-"""FastAPI server and API gateway for the Adenosine Receptor Profiler."""
+"""FastAPI server and v3 API gateway for the Adenosine Receptor Profiler."""
 from __future__ import annotations
 
-import csv
 import json
 import logging
 import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -15,43 +15,55 @@ from pydantic import BaseModel, Field
 
 from src.analysis import receptor_neighbors, shap_analysis
 from src.chem_utils import (
-    canonicalize,
     check_pains,
     draw_2d_svg,
     generate_pdb_block,
     generate_sdf_block,
     qed_profile,
+    standardize_structure,
 )
-from src.config import APP_VERSION, OUTPUTS_DIR, PROCESSED_DATA_DIR, SUBTYPES
+from src.config import (
+    APP_VERSION,
+    CANONICAL_DATA_DIR,
+    OUTPUTS_DIR,
+    SUBTYPES,
+    TASK_BINDING_KI_KD,
+)
 from src.io_utils import list_prepared_local_pdbs, parse_batch_upload_text, resolve_local_pdb_path
 from src.predictor import predict
-from src.presets import GPCRDB_CATALOG_RECORDS, PRESETS, RECEPTOR_STRUCT_DB
+from src.presets import PRESETS, RECEPTOR_STRUCT_DB
 from src.provenance import provenance_payload
 
 logger = logging.getLogger(__name__)
 
 ROOT_DIR = Path(__file__).resolve().parent
 WEB_DIR = ROOT_DIR / "web"
+V3_OUT = OUTPUTS_DIR / "v3"
 
 app = FastAPI(
     title="Adenosine Receptor Profiler API",
     version=APP_VERSION,
-    description="Conformal multi-target pKi prediction and selectivity profiling for human A1, A2A, A2B, and A3 receptors.",
+    description=(
+        "v3 pure-modality QSAR profiler for human A1, A2A, A2B, and A3 receptors "
+        "(research use only; 0/12 decision-grade cells while tail and calibration blockers remain open)."
+    ),
 )
 
 if WEB_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
 
 _DOWNLOAD_WHITELIST: Dict[str, Path] = {
-    "A1_pki.csv": PROCESSED_DATA_DIR / "A1_pki.csv",
-    "A2A_pki.csv": PROCESSED_DATA_DIR / "A2A_pki.csv",
-    "A2B_pki.csv": PROCESSED_DATA_DIR / "A2B_pki.csv",
-    "A3_pki.csv": PROCESSED_DATA_DIR / "A3_pki.csv",
-    "evaluation_report.json": OUTPUTS_DIR / "evaluation_report.json",
-    "holdout_predictions.csv": OUTPUTS_DIR / "holdout_predictions.csv",
-    "dataset_diagnostics.json": OUTPUTS_DIR / "dataset_diagnostics.json",
-    "training_summary.json": OUTPUTS_DIR / "training_summary.json",
-    "global_split.json": PROCESSED_DATA_DIR / "global_split.json",
+    "evaluation_report_v3.json": V3_OUT / "evaluation_report_v3.json",
+    "provenance_v3.json": V3_OUT / "provenance_v3.json",
+    "y_randomization_v3.json": V3_OUT / "y_randomization_v3.json",
+    "phase2_sensitivity.json": V3_OUT / "phase2_sensitivity.json",
+    "sanity_checks_v3.json": V3_OUT / "sanity_checks_v3.json",
+    "phase4_independent_audit.json": V3_OUT / "phase4_independent_audit.json",
+    "holdout_predictions_v3.parquet": V3_OUT / "holdout_predictions_v3.parquet",
+    "global_split_v3.json": CANONICAL_DATA_DIR / "global_split_v3.json",
+    "endpoint_summary.json": CANONICAL_DATA_DIR / "endpoint_summary.json",
+    "filter_audit.json": CANONICAL_DATA_DIR / "filter_audit.json",
+    "canonical_endpoints.parquet": CANONICAL_DATA_DIR / "canonical_endpoints.parquet",
 }
 
 
@@ -128,38 +140,30 @@ def _safe_read_json(path: Path) -> Optional[Any]:
         return None
 
 
-def _safe_read_holdout_csv(path: Path) -> List[Dict[str, Any]]:
+def _safe_read_holdout_v3_binding(path: Path) -> List[Dict[str, Any]]:
     if not path.exists() or not path.is_file():
         return []
-    rows: List[Dict[str, Any]] = []
-    numeric_cols = {
-        "y_true",
-        "y_pred_xgb",
-        "y_pred_lgb",
-        "y_pred_rf",
-        "y_pred_consensus",
-        "ci_low",
-        "ci_high",
-        "std_equiv",
-    }
     try:
-        with open(path, "r", encoding="utf-8", newline="") as f:
-            reader = csv.DictReader(f)
-            for row in reader:
-                parsed: Dict[str, Any] = {}
-                for k, v in row.items():
-                    if k in numeric_cols:
-                        try:
-                            parsed[k] = float(v) if v not in ("", None) else None
-                        except ValueError:
-                            parsed[k] = None
-                    else:
-                        parsed[k] = v
-                rows.append(parsed)
+        df = pd.read_parquet(path)
+        bdf = df[df["endpoint_task"] == TASK_BINDING_KI_KD].copy()
+        cols = [
+            "entity_id",
+            "target_subtype",
+            "y_true",
+            "y_pred_raw",
+            "y_pred_cal",
+            "ci_low",
+            "ci_high",
+            "ci_width",
+            "tanimoto_max",
+        ]
+        bdf = bdf[cols].rename(columns={"target_subtype": "subtype", "entity_id": "smiles"})
+        for c in ("y_true", "y_pred_raw", "y_pred_cal", "ci_low", "ci_high", "ci_width", "tanimoto_max"):
+            bdf[c] = bdf[c].astype(float).round(4)
+        return bdf.to_dict(orient="records")
     except Exception as exc:
-        logger.warning("Failed reading holdout CSV %s: %s", path, exc)
+        logger.warning("Failed reading v3 holdout parquet %s: %s", path, exc)
         return []
-    return rows
 
 
 def _is_lfs_pointer(path: Path) -> bool:
@@ -169,6 +173,13 @@ def _is_lfs_pointer(path: Path) -> bool:
         return head.startswith(b"version https://git-lfs.github.com/spec/v1")
     except Exception:
         return True
+
+
+def _std_smiles_or_400(smiles: str) -> str:
+    std = standardize_structure(smiles) if isinstance(smiles, str) else None
+    if std is None:
+        raise HTTPException(status_code=400, detail="Invalid SMILES string.")
+    return std["canonical_smiles"]
 
 
 @app.get("/")
@@ -181,10 +192,20 @@ def serve_index():
 
 @app.get("/api/health")
 def api_health() -> Dict[str, Any]:
+    ev = _safe_read_json(V3_OUT / "evaluation_report_v3.json") or {}
     return {
         "status": "ok",
         "version": APP_VERSION,
-        "models": ["XGBoost", "LightGBM", "RandomForest", "Consensus"],
+        "schema": "adeno-api/v3",
+        "run_id": ev.get("run_id"),
+        "decision_grade_cells_count": 0,
+        "coverage_claim_scope": "marginal_90_only_not_conditional",
+        "candidate_families": [
+            "Ridge",
+            "XGBoost",
+            "LightGBM",
+            "RandomForest (0.0 weight on all binding subtypes)",
+        ],
     }
 
 
@@ -223,9 +244,7 @@ def api_download_structure(pdb_id: str):
 
 @app.post("/api/predict")
 def api_predict(req: PredictRequest) -> Dict[str, Any]:
-    canon = canonicalize(req.smiles)
-    if canon is None:
-        raise HTTPException(status_code=400, detail="Invalid SMILES string.")
+    canon = _std_smiles_or_400(req.smiles)
 
     try:
         res = predict(canon, threshold=req.threshold)
@@ -236,12 +255,9 @@ def api_predict(req: PredictRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=500, detail=f"Prediction error: {exc}") from exc
 
     svg = draw_2d_svg(canon, size=(420, 280))
-    if not isinstance(svg, str):
-        svg = None
-
     qed = _normalize_qed_profile(qed_profile(canon))
     pains = check_pains(canon)
-    primary = res.get("best_target", "A2A")
+    primary = res.get("selectivity_spectrum", {}).get("best_target", "A2A")
     if primary not in SUBTYPES:
         primary = "A2A"
 
@@ -253,7 +269,7 @@ def api_predict(req: PredictRequest) -> Dict[str, Any]:
         nb_item["svg"] = nb_svg if isinstance(nb_svg, str) else None
         neighbors.append(nb_item)
 
-    res["svg_2d"] = svg
+    res["svg_2d"] = svg if isinstance(svg, str) else None
     res["qed_profile"] = qed
     res["pains_alerts"] = pains
     res["neighbors"] = neighbors
@@ -274,19 +290,21 @@ def api_batch(req: BatchRequest) -> Dict[str, Any]:
     invalid_entries: List[str] = []
 
     for idx, raw_smi in enumerate(cleaned, start=1):
-        canon = canonicalize(raw_smi)
-        if canon is None:
+        std = standardize_structure(raw_smi)
+        if std is None:
             invalid_count += 1
             if len(invalid_entries) < 20:
                 invalid_entries.append(raw_smi)
             continue
+        canon = std["canonical_smiles"]
         try:
             res = predict(canon, threshold=req.threshold)
             cons = res.get("predictions", {}).get("Consensus", {})
             ad = res.get("applicability_domain", {})
+            ad_map = res.get("applicability_domain_by_subtype", {})
             cns = res.get("cns_admet", {})
             sel = res.get("selectivity_spectrum", {})
-            best_t = res.get("best_target", "None (Inactive across all subtypes)")
+            best_t = res.get("best_target", "None (Inactive / Outside AD)")
             top_pki = max((float(cons.get(st, 0.0) or 0.0) for st in SUBTYPES), default=0.0)
             rows.append(
                 {
@@ -301,12 +319,15 @@ def api_batch(req: BatchRequest) -> Dict[str, Any]:
                     "max_pki": round(top_pki, 3),
                     "selectivity_margin": sel.get("selectivity_margin", 0.0),
                     "selectivity_fold": sel.get("selectivity_fold", 1.0),
+                    "selectivity_classification": sel.get("classification", "N/A"),
                     "hits": res.get("target_hits", []),
                     "is_hit": len(res.get("target_hits", [])) > 0,
                     "in_domain": bool(ad.get("in_domain", False)),
+                    "in_domain_subtypes": [st for st in SUBTYPES if bool((ad_map.get(st) or {}).get("in_domain"))],
                     "tanimoto_max": ad.get("tanimoto_max", 0.0),
                     "cns_mpo": cns.get("cns_mpo_score", 0.0),
                     "db_status": res.get("db_status", "de_novo"),
+                    "readiness_tier": "experimental_not_decision_grade",
                 }
             )
         except Exception as exc:
@@ -315,12 +336,14 @@ def api_batch(req: BatchRequest) -> Dict[str, Any]:
 
     rows.sort(key=lambda r: (r["max_pki"] if r["max_pki"] is not None else -1.0), reverse=True)
     return {
+        "api_schema_version": APP_VERSION,
         "total_submitted": len(cleaned),
         "valid_count": len(rows),
         "invalid_count": invalid_count,
         "invalid_samples": invalid_entries,
         "hit_count": sum(1 for r in rows if r["is_hit"]),
         "threshold": req.threshold,
+        "decision_grade_cells_count": 0,
         "results": rows,
     }
 
@@ -333,9 +356,7 @@ def api_neighbors(
 ) -> Dict[str, Any]:
     if subtype not in SUBTYPES:
         raise HTTPException(status_code=400, detail=f"Invalid subtype. Must be one of {SUBTYPES}.")
-    canon = canonicalize(smiles)
-    if canon is None:
-        raise HTTPException(status_code=400, detail="Invalid SMILES string.")
+    canon = _std_smiles_or_400(smiles)
 
     raw_neighbors = receptor_neighbors(canon, subtype, top_k=top_k) or []
     enriched: List[Dict[str, Any]] = []
@@ -345,7 +366,7 @@ def api_neighbors(
         item["svg"] = svg if isinstance(svg, str) else None
         enriched.append(item)
 
-    return {"smiles": canon, "subtype": subtype, "neighbors": enriched}
+    return {"smiles": canon, "subtype": subtype, "split": "train_fit", "neighbors": enriched}
 
 
 @app.get("/api/shap")
@@ -356,9 +377,7 @@ def api_shap(
 ) -> Dict[str, Any]:
     if subtype not in SUBTYPES:
         raise HTTPException(status_code=400, detail=f"Invalid subtype. Must be one of {SUBTYPES}.")
-    canon = canonicalize(smiles)
-    if canon is None:
-        raise HTTPException(status_code=400, detail="Invalid SMILES string.")
+    canon = _std_smiles_or_400(smiles)
 
     result = shap_analysis(canon, subtype, top_k=top_k)
     if result is None:
@@ -369,12 +388,15 @@ def api_shap(
 @app.get("/api/benchmarks")
 def api_benchmarks() -> Dict[str, Any]:
     return {
-        "evaluation_report": _safe_read_json(OUTPUTS_DIR / "evaluation_report.json"),
-        "dataset_diagnostics": _safe_read_json(OUTPUTS_DIR / "dataset_diagnostics.json"),
-        "training_summary": _safe_read_json(OUTPUTS_DIR / "training_summary.json"),
-        "shap_summary": _safe_read_json(OUTPUTS_DIR / "shap" / "shap_summary.json"),
-        "y_randomization_summary": _safe_read_json(OUTPUTS_DIR / "y_randomization" / "y_randomization_summary.json"),
-        "holdout_predictions": _safe_read_holdout_csv(OUTPUTS_DIR / "holdout_predictions.csv"),
+        "api_schema_version": APP_VERSION,
+        "evaluation_report_v3": _safe_read_json(V3_OUT / "evaluation_report_v3.json"),
+        "endpoint_summary": _safe_read_json(CANONICAL_DATA_DIR / "endpoint_summary.json"),
+        "filter_audit": _safe_read_json(CANONICAL_DATA_DIR / "filter_audit.json"),
+        "y_randomization_v3": _safe_read_json(V3_OUT / "y_randomization_v3.json"),
+        "phase2_sensitivity": _safe_read_json(V3_OUT / "phase2_sensitivity.json"),
+        "sanity_checks_v3": _safe_read_json(V3_OUT / "sanity_checks_v3.json"),
+        "phase4_audit": _safe_read_json(V3_OUT / "phase4_independent_audit.json"),
+        "holdout_predictions_v3": _safe_read_holdout_v3_binding(V3_OUT / "holdout_predictions_v3.parquet"),
     }
 
 
@@ -385,9 +407,7 @@ def api_provenance() -> Dict[str, Any]:
 
 @app.post("/api/export/3d")
 def api_export_3d(req: Export3DRequest) -> Dict[str, Any]:
-    canon = canonicalize(req.smiles)
-    if canon is None:
-        raise HTTPException(status_code=400, detail="Invalid SMILES string.")
+    canon = _std_smiles_or_400(req.smiles)
 
     fmt = req.fmt.strip().lower()
     if fmt not in ("sdf", "pdb"):
@@ -413,7 +433,12 @@ def api_download(artifact_name: str):
     if size <= 100 or _is_lfs_pointer(target_path):
         raise HTTPException(status_code=404, detail="Artifact is unavailable or incomplete.")
 
-    media_type = "application/json" if artifact_name.endswith(".json") else "text/csv"
+    if artifact_name.endswith(".json"):
+        media_type = "application/json"
+    elif artifact_name.endswith(".parquet"):
+        media_type = "application/octet-stream"
+    else:
+        media_type = "text/csv"
     return FileResponse(path=str(target_path), filename=artifact_name, media_type=media_type)
 
 
