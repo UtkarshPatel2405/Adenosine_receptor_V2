@@ -302,7 +302,12 @@ def predict(smiles: str, threshold: float = 6.0) -> Dict[str, Any]:
     highest_target = sel_spectrum["best_target"]
     top_pchembl = float(ref_preds.get(highest_target, 0.0))
     top_in_ad = bool(ad_by_subtype[highest_target]["in_domain"])
-    primary_target = highest_target if target_hits else "None (Inactive / Outside AD)"
+    any_in_ad = any(bool(ad_by_subtype[s]["in_domain"]) for s in SUBTYPES)
+    primary_target = (
+        highest_target
+        if target_hits
+        else ("No hit call (Outside AD)" if not any_in_ad else "None (Below Threshold / Outside AD)")
+    )
 
     primary_ad = dict(ad_by_subtype[highest_target])
     primary_ad["scope"] = "per_subtype_binding_ki_kd_train_fit_only"

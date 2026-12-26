@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.metadata
 import json
 import logging
 import platform
@@ -52,6 +53,8 @@ def build_provenance_v3() -> Dict[str, Any]:
     ev3 = json.loads((V3_OUT / "evaluation_report_v3.json").read_text(encoding="utf-8"))
     yr_path = V3_OUT / "y_randomization_v3.json"
     yr_run_id = json.loads(yr_path.read_text(encoding="utf-8")).get("run_id") if yr_path.exists() else None
+    seq_path = V3_OUT / "sequence_identity_v3.json"
+    seq_run_id = json.loads(seq_path.read_text(encoding="utf-8")).get("run_id") if seq_path.exists() else None
 
     artifact_hashes: Dict[str, str] = {}
     for folder in (CANONICAL_DATA_DIR, V3_MOD, V3_OUT):
@@ -71,6 +74,7 @@ def build_provenance_v3() -> Dict[str, Any]:
             "phase2_sensitivity": json.loads((V3_OUT / "phase2_sensitivity.json").read_text(encoding="utf-8"))["run_id"],
             "sanity_checks_v3": json.loads((V3_OUT / "sanity_checks_v3.json").read_text(encoding="utf-8"))["run_id"],
             "y_randomization_v3": yr_run_id,
+            "sequence_identity_v3": seq_run_id,
         },
         "git": _git_info(),
         "snapshot_mode": raw_manifest["snapshot_mode"],
@@ -87,6 +91,7 @@ def build_provenance_v3() -> Dict[str, Any]:
             "python -m src.train_v3",
             "python -m src.eval_v3",
             "python -m src.y_randomization_v3",
+            "python -m src.seq_identity_v3",
             "python -m src.provenance_v3",
         ],
         "package_versions": {
@@ -100,6 +105,13 @@ def build_provenance_v3() -> Dict[str, Any]:
             "lightgbm": lgb.__version__,
             "mapie": mapie.__version__,
             "joblib": joblib.__version__,
+            "shap": importlib.metadata.version("shap"),
+            "fastapi": importlib.metadata.version("fastapi"),
+            "uvicorn": importlib.metadata.version("uvicorn"),
+            "streamlit": importlib.metadata.version("streamlit"),
+            "plotly": importlib.metadata.version("plotly"),
+            "openpyxl": importlib.metadata.version("openpyxl"),
+            "python-dotenv": importlib.metadata.version("python-dotenv"),
         },
         "open_blockers": ev3["open_blockers"],
         "artifact_sha256": artifact_hashes,

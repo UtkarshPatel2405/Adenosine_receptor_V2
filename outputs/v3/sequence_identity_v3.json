@@ -1,0 +1,366 @@
+{
+  "schema": "adeno-sequence-identity/v3",
+  "run_id": "ADENO_V3_20261222_144241_1429bb",
+  "algorithm": "Needleman-Wunsch global pairwise alignment (linear gap, tie-break diag > up > left)",
+  "scoring": {
+    "match": 2,
+    "mismatch": -1,
+    "gap": -2
+  },
+  "definitions": {
+    "align_pct": "100 * identities / alignment_length",
+    "min_len_pct": "100 * identities / min(len_a, len_b)"
+  },
+  "uniprot_records": {
+    "A1": {
+      "accession": "P30542",
+      "length": 326,
+      "sha256": "1287bf4746a29da750f6c6b98f8c56e324160e07114ae16472b00598f130c4a1",
+      "tm_ranges_1based_inclusive": [
+        [
+          12,
+          32
+        ],
+        [
+          48,
+          68
+        ],
+        [
+          78,
+          98
+        ],
+        [
+          128,
+          147
+        ],
+        [
+          174,
+          196
+        ],
+        [
+          237,
+          259
+        ],
+        [
+          268,
+          289
+        ]
+      ],
+      "tm7_length": 151
+    },
+    "A2A": {
+      "accession": "P29274",
+      "length": 412,
+      "sha256": "d1707e447ac7d7fcd10f6f1c1e61754460b8f5e206eedc0ba64747cd49b733f2",
+      "tm_ranges_1based_inclusive": [
+        [
+          8,
+          32
+        ],
+        [
+          43,
+          66
+        ],
+        [
+          78,
+          100
+        ],
+        [
+          121,
+          143
+        ],
+        [
+          174,
+          198
+        ],
+        [
+          235,
+          258
+        ],
+        [
+          267,
+          290
+        ]
+      ],
+      "tm7_length": 168
+    },
+    "A2B": {
+      "accession": "P29275",
+      "length": 332,
+      "sha256": "9b0eb1971d60d339b3cd6fe79a7b096dc07ae2e03f87daad1da22e8ea2253416",
+      "tm_ranges_1based_inclusive": [
+        [
+          9,
+          33
+        ],
+        [
+          44,
+          67
+        ],
+        [
+          79,
+          101
+        ],
+        [
+          122,
+          144
+        ],
+        [
+          179,
+          203
+        ],
+        [
+          236,
+          259
+        ],
+        [
+          268,
+          291
+        ]
+      ],
+      "tm7_length": 168
+    },
+    "A3": {
+      "accession": "P0DMS8",
+      "length": 318,
+      "sha256": "d04b5492b6834b6082bda39d8e4d2fd37dd159a7c80a5855d173034fd05577e1",
+      "tm_ranges_1based_inclusive": [
+        [
+          15,
+          38
+        ],
+        [
+          47,
+          69
+        ],
+        [
+          84,
+          106
+        ],
+        [
+          127,
+          149
+        ],
+        [
+          172,
+          197
+        ],
+        [
+          229,
+          254
+        ],
+        [
+          263,
+          284
+        ]
+      ],
+      "tm7_length": 167
+    }
+  },
+  "pairs": {
+    "A1-A2A": {
+      "subtypes": [
+        "A1",
+        "A2A"
+      ],
+      "accessions": [
+        "P30542",
+        "P29274"
+      ],
+      "full_length": {
+        "score": 21,
+        "identities": 177,
+        "alignment_length": 416,
+        "len_a": 326,
+        "len_b": 412,
+        "min_len": 326,
+        "align_pct": 42.5,
+        "min_len_pct": 54.3
+      },
+      "tm7_bundle": {
+        "score": 91,
+        "identities": 98,
+        "alignment_length": 174,
+        "len_a": 151,
+        "len_b": 168,
+        "min_len": 151,
+        "align_pct": 56.3,
+        "min_len_pct": 64.9
+      },
+      "full_align_pct": 42.5,
+      "full_min_len_pct": 54.3,
+      "tm_align_pct": 56.3,
+      "tm_min_len_pct": 64.9
+    },
+    "A1-A2B": {
+      "subtypes": [
+        "A1",
+        "A2B"
+      ],
+      "accessions": [
+        "P30542",
+        "P29275"
+      ],
+      "full_length": {
+        "score": 106,
+        "identities": 152,
+        "alignment_length": 336,
+        "len_a": 326,
+        "len_b": 332,
+        "min_len": 326,
+        "align_pct": 45.2,
+        "min_len_pct": 46.6
+      },
+      "tm7_bundle": {
+        "score": 73,
+        "identities": 92,
+        "alignment_length": 174,
+        "len_a": 151,
+        "len_b": 168,
+        "min_len": 151,
+        "align_pct": 52.9,
+        "min_len_pct": 60.9
+      },
+      "full_align_pct": 45.2,
+      "full_min_len_pct": 46.6,
+      "tm_align_pct": 52.9,
+      "tm_min_len_pct": 60.9
+    },
+    "A1-A3": {
+      "subtypes": [
+        "A1",
+        "A3"
+      ],
+      "accessions": [
+        "P30542",
+        "P0DMS8"
+      ],
+      "full_length": {
+        "score": 131,
+        "identities": 158,
+        "alignment_length": 329,
+        "len_a": 326,
+        "len_b": 318,
+        "min_len": 318,
+        "align_pct": 48.0,
+        "min_len_pct": 49.7
+      },
+      "tm7_bundle": {
+        "score": 72,
+        "identities": 90,
+        "alignment_length": 172,
+        "len_a": 151,
+        "len_b": 167,
+        "min_len": 151,
+        "align_pct": 52.3,
+        "min_len_pct": 59.6
+      },
+      "full_align_pct": 48.0,
+      "full_min_len_pct": 49.7,
+      "tm_align_pct": 52.3,
+      "tm_min_len_pct": 59.6
+    },
+    "A2A-A2B": {
+      "subtypes": [
+        "A2A",
+        "A2B"
+      ],
+      "accessions": [
+        "P29274",
+        "P29275"
+      ],
+      "full_length": {
+        "score": 114,
+        "identities": 212,
+        "alignment_length": 422,
+        "len_a": 412,
+        "len_b": 332,
+        "min_len": 332,
+        "align_pct": 50.2,
+        "min_len_pct": 63.9
+      },
+      "tm7_bundle": {
+        "score": 189,
+        "identities": 120,
+        "alignment_length": 169,
+        "len_a": 168,
+        "len_b": 168,
+        "min_len": 168,
+        "align_pct": 71.0,
+        "min_len_pct": 71.4
+      },
+      "full_align_pct": 50.2,
+      "full_min_len_pct": 63.9,
+      "tm_align_pct": 71.0,
+      "tm_min_len_pct": 71.4
+    },
+    "A2A-A3": {
+      "subtypes": [
+        "A2A",
+        "A3"
+      ],
+      "accessions": [
+        "P29274",
+        "P0DMS8"
+      ],
+      "full_length": {
+        "score": -80,
+        "identities": 148,
+        "alignment_length": 418,
+        "len_a": 412,
+        "len_b": 318,
+        "min_len": 318,
+        "align_pct": 35.4,
+        "min_len_pct": 46.5
+      },
+      "tm7_bundle": {
+        "score": 83,
+        "identities": 90,
+        "alignment_length": 174,
+        "len_a": 168,
+        "len_b": 167,
+        "min_len": 167,
+        "align_pct": 51.7,
+        "min_len_pct": 53.9
+      },
+      "full_align_pct": 35.4,
+      "full_min_len_pct": 46.5,
+      "tm_align_pct": 51.7,
+      "tm_min_len_pct": 53.9
+    },
+    "A2B-A3": {
+      "subtypes": [
+        "A2B",
+        "A3"
+      ],
+      "accessions": [
+        "P29275",
+        "P0DMS8"
+      ],
+      "full_length": {
+        "score": 32,
+        "identities": 136,
+        "alignment_length": 342,
+        "len_a": 332,
+        "len_b": 318,
+        "min_len": 318,
+        "align_pct": 39.8,
+        "min_len_pct": 42.8
+      },
+      "tm7_bundle": {
+        "score": 47,
+        "identities": 79,
+        "alignment_length": 175,
+        "len_a": 168,
+        "len_b": 167,
+        "min_len": 167,
+        "align_pct": 45.1,
+        "min_len_pct": 47.3
+      },
+      "full_align_pct": 39.8,
+      "full_min_len_pct": 42.8,
+      "tm_align_pct": 45.1,
+      "tm_min_len_pct": 47.3
+    }
+  }
+}

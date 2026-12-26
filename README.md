@@ -3,7 +3,7 @@
 Multi-target cheminformatics and QSAR research platform for human adenosine GPCR subtypes (`A1`, `A2A`, `A2B`, `A3`).
 
 > **Submission Framing — Honest Development Benchmark Only (`0/12` Decision-Grade Cells, `RUN_ID: ADENO_V3_20261222_144241_1429bb`).**
-> v3 is defensible as an **honest development benchmark with documented limitations**, not a validated decision-grade or finite-sample conformal predictor. Claiming finite-sample conformal validity or decision-grade performance requires resolving the open blockers below in a v4 rebuild evaluated on a fresh untouched final test set.
+> v3 is defensible as an **honest development benchmark with documented limitations**, not a validated decision-grade or finite-sample conformal predictor. Claiming finite-sample conformal validity or decision-grade performance requires resolving the open blockers below in a v4 rebuild evaluated on a fresh, never-inspected external test set.
 > All 90% prediction intervals are **marginal only** (`A1`'s `marginal_90_conformal_only` label does **not** imply conditional or tail 90% coverage; `A1 >=7.5` covers at `81.7%`, `A2B <6.0` at `84.4%`, `A3 <6.0` at `78.9%`). Cells with 2-DOF linear recalibration refitted on `train_calib` (`A2A`, `A2B`, `A3`) provide **`empirical_calibration_only` (not conformal-valid)**. Functional models are strictly labeled **direction unverified** and excluded from ranking (`5/8` functional cells abstain, including `A2B EC50`, which fails utility vs the `5-NN` baseline).
 
 ## Scope & Scientific Remediation (v3)
@@ -22,7 +22,7 @@ This v3 production pipeline replaces legacy mixed-modality v1/v2 outputs (archiv
 
 ## Primary Benchmark Results (`RUN_ID: ADENO_V3_20261222_144241_1429bb`)
 
-All confidence intervals use **1,000-resample connected-component cluster bootstrap** on the untouched `test` partition (`outputs/v3/evaluation_report_v3.json`).
+All confidence intervals use **1,000-resample connected-component cluster bootstrap** on the held-out development `test` partition (previously inspected during remediation; not used for fitting/calibration; `outputs/v3/evaluation_report_v3.json`).
 
 ### Binding `binding_ki_kd` (Primary Per-Subtype Results)
 
@@ -31,9 +31,9 @@ All confidence intervals use **1,000-resample connected-component cluster bootst
 | A1 | 2,768 / 746 / 893 | 0.451 (0.301–0.566) | 0.608 | 0.794 | 0.669 | 0.361 | +0.090 (+0.021–+0.167, p=0.004) | 91.2% (86.1–94.4%) | 2.64 | XGB 0.80, Ridge 0.20 | Off | Marginal 90% only (tail >=7.5: 81.7%) |
 | A2A | 3,155 / 860 / 1,023 | 0.651 (0.537–0.723) | 0.537 | 0.703 | 0.803 | 0.599 | +0.051 (+0.008–+0.100, p=0.011) | 91.7% (89.2–93.9%) | 2.42 | XGB 0.45, LGB 0.32, Ridge 0.23 | Active | `empirical_calibration_only` (not conformal-valid) |
 | A2B | 1,146 / 295 / 363 | 0.548 (0.299–0.670) | 0.561 | 0.738 | 0.722 | 0.410 | +0.138 (-0.119–+0.441, p=0.197, inconclusive) | 93.4% (90.2–96.2%) | 2.59 | LGB 0.74, Ridge 0.26 | Off | `empirical_calibration_only` (not conformal-valid) |
-| A3 | 2,754 / 742 / 889 | 0.515 (0.308–0.660) | 0.664 | 0.850 | 0.697 | 0.422 | +0.093 (+0.033–+0.168, p=0.000) | 89.8% (86.2–93.4%) | 2.72 | LGB 0.42, XGB 0.42, Ridge 0.16 | Off | `empirical_calibration_only` (not conformal-valid) |
+| A3 | 2,754 / 742 / 889 | 0.515 (0.308–0.660) | 0.664 | 0.850 | 0.697 | 0.422 | +0.093 (+0.033–+0.168, p<0.001) | 89.8% (86.2–93.4%) | 2.72 | LGB 0.42, XGB 0.42, Ridge 0.16 | Off | `empirical_calibration_only` (not conformal-valid) |
 
-*Paired gains vs `5-NN`:* Supported on `A1` (`p=0.004`), `A2A` (`p=0.011`), and `A3` (`p=0.000`). **`A2B` (`dR2 = +0.138`, 95% CI `[-0.119, +0.441]`, `p=0.197`) is statistically inconclusive vs `5-NN` and must not be claimed superior.**
+*Paired gains vs `5-NN`:* Supported on `A1` (`p=0.004`), `A2A` (`p=0.011`), and `A3` (`p<0.001`, 0/1,000 bootstrap resamples). **`A2B` (`dR2 = +0.138`, 95% CI `[-0.119, +0.441]`, `p=0.197`) is statistically inconclusive vs `5-NN` and must not be claimed superior.**
 
 *Secondary binding macro-average (correlated overlapping molecules across subtypes):* mean `R² = 0.541`, `MAE = 0.593`, `RMSE = 0.771`, marginal `90% coverage = 91.5%`, mean width `2.593`, mean `5-NN R² = 0.448`.
 
@@ -81,6 +81,7 @@ All confidence intervals use **1,000-resample connected-component cluster bootst
 .venv\Scripts\python.exe -m src.train_v3
 .venv\Scripts\python.exe -m src.eval_v3
 .venv\Scripts\python.exe -m src.y_randomization_v3
+.venv\Scripts\python.exe -m src.seq_identity_v3
 .venv\Scripts\python.exe -m src.provenance_v3
 .venv\Scripts\python.exe -m src.audit_v3
 

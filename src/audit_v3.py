@@ -297,6 +297,34 @@ def run_independent_audit(write_report: bool = True) -> Dict[str, Any]:
     checks["presets_split_labels_match_global_split_v3"] = bool(len(preset_bad) == 0)
     details["preset_split_mismatches"] = preset_bad
 
+    # 10. Sequence identity Table S4 artifact, pyproject version, and OOD efficacy label
+    from src.seq_identity_v3 import EXPECTED_TABLE_S4
+
+    seq_path = V3_OUT / "sequence_identity_v3.json"
+    seq_ok = False
+    if seq_path.is_file():
+        seq_data = json.loads(seq_path.read_text(encoding="utf-8"))
+        pairs = seq_data.get("pairs") or {}
+        seq_ok = bool(
+            seq_data.get("run_id") == prov["run_id"]
+            and set(pairs.keys()) == set(EXPECTED_TABLE_S4.keys())
+            and all(
+                abs(float(pairs[pk][mk]) - mv) < 1e-6
+                for pk, exp_m in EXPECTED_TABLE_S4.items()
+                for mk, mv in exp_m.items()
+            )
+        )
+    checks["sequence_identity_v3_matches_table_s4"] = seq_ok
+
+    pyproj_txt = (ROOT_DIR / "pyproject.toml").read_text(encoding="utf-8")
+    checks["pyproject_version_matches_v3"] = bool('version = "3.0.0"' in pyproj_txt)
+
+    eff_ood = predict_functional_efficacy("Nc1ccccc1", "A1", 7.5, in_domain=False, threshold=6.0)
+    checks["efficacy_ood_returns_unclassified_not_nonfunctional"] = bool(
+        eff_ood["efficacy_class"] == "Unclassified (Out of Domain)"
+        and eff_ood["motif_heuristic_tier"] == "out_of_domain"
+    )
+
     payload = {
         "schema": "adeno-phase4-independent-audit/v3",
         "run_id": prov["run_id"],

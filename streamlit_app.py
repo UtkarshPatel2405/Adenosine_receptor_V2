@@ -1771,7 +1771,7 @@ with ws_single:
                 unsafe_allow_html=True,
             )
             st.subheader(
-                "Multi-Target Equilibrium Binding Profile (Experimental Only)",
+                "Multi-Target Equilibrium Binding Profile (Not Decision-Grade)",
                 help=f"{HELP_PKI}  |  {HELP_INTERVALS}",
             )
             b_cells = data.get("binding_cells") or {}
@@ -2720,7 +2720,7 @@ with ws_bench:
         height=320,
         barmode="group",
         title="v3 Consensus vs 5-NN Chiral Tanimoto R2",
-        yaxis=dict(title="Untouched Test R2", gridcolor="#E2E8F0", zerolinecolor="#94A3B8"),
+        yaxis=dict(title="Held-Out Dev Test R2", gridcolor="#E2E8F0", zerolinecolor="#94A3B8"),
         legend=dict(orientation="h", y=1.14, x=0.5, xanchor="center"),
     )
     st.plotly_chart(fig_r2, width="stretch")
@@ -2822,7 +2822,7 @@ with ws_bench:
         mn, mx = min(min(y_t), min(y_p)), max(max(y_t), max(y_p))
         with pc1:
             fig_par = go.Figure()
-            fig_par.add_trace(go.Scattergl(x=y_t, y=y_p, mode="markers", marker=dict(color="#0284C7", size=5, opacity=0.65), name="Untouched Test Compounds"))
+            fig_par.add_trace(go.Scattergl(x=y_t, y=y_p, mode="markers", marker=dict(color="#0284C7", size=5, opacity=0.65), name="Held-Out Dev Test Compounds"))
             fig_par.add_trace(go.Scatter(x=[mn, mx], y=[mn, mx], mode="lines", line=dict(color="#059669", dash="dash", width=2.5), name="Ideal y = x"))
             fig_par.update_layout(
                 **PLOTLY_LIGHT_LAYOUT,

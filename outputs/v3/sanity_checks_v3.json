@@ -802,13 +802,13 @@
         "threshold_used": 6.0
       },
       "efficacy_heuristic": {
-        "mode_of_action": "Inactive or Out of Domain (Heuristic)",
-        "efficacy_class": "Non-functional",
-        "motif_heuristic_tier": "inactive_or_ood",
+        "mode_of_action": "Unclassified (Out of Domain; Heuristic)",
+        "efficacy_class": "Unclassified (Out of Domain)",
+        "motif_heuristic_tier": "out_of_domain",
         "is_calibrated_probability": false,
         "is_heuristic": true,
-        "signaling_pathway": "None (Predicted Inactive or Out of Domain)",
-        "therapeutic_indication": "None (Experimental assay required)"
+        "signaling_pathway": "Unknown (Out of Domain)",
+        "therapeutic_indication": "None (Out of Domain; experimental assay required)"
       },
       "pocket_heuristic": {
         "asn_anchor_hbond": false,

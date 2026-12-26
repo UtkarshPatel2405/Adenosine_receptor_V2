@@ -86,11 +86,13 @@ class TestEfficacyEngine:
     def test_inactive_and_out_of_domain(self):
         res_low = predict_functional_efficacy(PRESETS["CGS-21680"]["smiles"], "A2A", 4.5, in_domain=True)
         assert res_low["efficacy_class"] == "Non-functional"
+        assert res_low["motif_heuristic_tier"] == "below_threshold_inactive"
         assert "activation_probability" not in res_low
         assert res_low["is_calibrated_probability"] is False
 
         res_ood = predict_functional_efficacy(PRESETS["CGS-21680"]["smiles"], "A2A", 8.5, in_domain=False)
-        assert res_ood["efficacy_class"] == "Non-functional"
+        assert res_ood["efficacy_class"] == "Unclassified (Out of Domain)"
+        assert res_ood["motif_heuristic_tier"] == "out_of_domain"
         assert "activation_probability" not in res_ood
         assert res_ood["is_calibrated_probability"] is False
 
@@ -209,6 +211,10 @@ class TestAdmetEngine:
         invalid = evaluate_cns_admet("INVALID")
         assert invalid["cns_mpo_score"] == 0.0
         assert invalid["cns_class"] == "Invalid Structure"
+
+    def test_morpholine_pka_not_shadowed_by_ring_amine(self):
+        morph = evaluate_cns_admet("C1COCCN1")
+        assert morph["est_pka"] == pytest.approx(7.4)
 
 
 class TestAdaptiveConformal:

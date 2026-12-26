@@ -1,7 +1,7 @@
 {
   "schema": "adeno-evaluation-report/v3",
   "run_id": "ADENO_V3_20261222_144241_1429bb",
-  "elapsed_sec": 98.92,
+  "elapsed_sec": 107.02,
   "split_sha256": "baafb45f59e6b880503461de78f77e5d2347a9f6315b86b8228f50def1135d33",
   "bootstrap_config": {
     "method": "connected_component_cluster_bootstrap",

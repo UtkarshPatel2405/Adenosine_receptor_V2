@@ -23,14 +23,24 @@ def predict_functional_efficacy(
 ) -> Dict[str, Any]:
     """Assign qualitative 2D SMARTS MoA motif hypotheses (heuristic only, never a calibrated probability)."""
     cutoff = float(threshold)
-    if not in_domain or max_pchembl < cutoff or primary_subtype not in ("A1", "A2A", "A2B", "A3"):
+    if not in_domain:
         return {
-            "mode_of_action": "Inactive or Out of Domain (Heuristic)",
-            "efficacy_class": "Non-functional",
-            "motif_heuristic_tier": "inactive_or_ood",
+            "mode_of_action": "Unclassified (Out of Domain; Heuristic)",
+            "efficacy_class": "Unclassified (Out of Domain)",
+            "motif_heuristic_tier": "out_of_domain",
             "is_calibrated_probability": False,
             "is_heuristic": True,
-            "signaling_pathway": "None (Predicted Inactive or Out of Domain)",
+            "signaling_pathway": "Unknown (Out of Domain)",
+            "therapeutic_indication": "None (Out of Domain; experimental assay required)",
+        }
+    if max_pchembl < cutoff or primary_subtype not in ("A1", "A2A", "A2B", "A3"):
+        return {
+            "mode_of_action": "Predicted Below Potency Threshold (Heuristic)",
+            "efficacy_class": "Non-functional",
+            "motif_heuristic_tier": "below_threshold_inactive",
+            "is_calibrated_probability": False,
+            "is_heuristic": True,
+            "signaling_pathway": "None (Predicted Below Threshold)",
             "therapeutic_indication": "None (Experimental assay required)",
         }
 

@@ -399,7 +399,7 @@ function renderDatabaseLookupBanner(data) {
   const splitLabels = {
     train_fit: "Train-Fit",
     train_calib: "Train-Calib",
-    test: "Untouched Test",
+    test: "Held-Out Dev Test",
     de_novo: "De Novo",
   };
   const splitLabel = splitLabels[data.db_status] || data.db_status || "De Novo";
@@ -414,7 +414,7 @@ function renderDatabaseLookupBanner(data) {
        </div>`
     : `<div class="db-banner-header">
          <div class="db-banner-title">De Novo Candidate (Not in Canonical Binding Ki/Kd Dataset)</div>
-         <span class="badge badge-cyan">v3 ML Consensus (Experimental Only)</span>
+         <span class="badge badge-cyan">v3 ML Consensus (Not Decision-Grade)</span>
        </div>`;
 
   const chipsHtml = SUBTYPES.map((st) => {
@@ -1493,7 +1493,7 @@ function renderBenchmarkKpisAndTables(data) {
 
   renderPlotlyOrFallback("bench-r2-bar-chart", traces, {
     barmode: "group",
-    yaxis: { title: "Untouched Test R2", gridcolor: "#334155", zerolinecolor: "#94a3b8" },
+    yaxis: { title: "Held-Out Dev Test R2", gridcolor: "#334155", zerolinecolor: "#94a3b8" },
     legend: { orientation: "h", y: 1.12, x: 0.5, xanchor: "center" },
   });
 }
@@ -1530,7 +1530,7 @@ function renderParityAndResiduals() {
         y: yPred,
         text: filtered.map((r) => `${r.subtype} | ${r.smiles}`),
         marker: { color: "#38bdf8", size: 5, opacity: 0.55 },
-        name: "Untouched Test Compounds",
+        name: "Held-Out Dev Test Compounds",
         hovertemplate: "%{text}<br>True: %{x:.2f}<br>Pred: %{y:.2f}<extra></extra>",
       },
       {

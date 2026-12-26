@@ -67,10 +67,10 @@ def evaluate_cns_admet(smiles: str) -> Dict[str, Any]:
     has_basic = True
     if mol.HasSubstructMatch(_GUANIDINE_AMIDINE):
         est_pka_base = 12.0
-    elif mol.HasSubstructMatch(_ALIPHATIC_BASIC_AMINE) or mol.HasSubstructMatch(_RING_AMINE):
-        est_pka_base = 9.2
     elif mol.HasSubstructMatch(_MORPHOLINE):
         est_pka_base = 7.4
+    elif mol.HasSubstructMatch(_ALIPHATIC_BASIC_AMINE) or mol.HasSubstructMatch(_RING_AMINE):
+        est_pka_base = 9.2
     elif mol.HasSubstructMatch(_PYRIDINE_LIKE):
         est_pka_base = 5.2
     elif mol.HasSubstructMatch(_ANILINE_LIKE):
