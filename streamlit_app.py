@@ -1972,28 +1972,64 @@ with ws_single:
                     rows_str += f"<tr><td>{lbl_fmt}</td>{cells}</tr>"
                 return rows_str
 
+            def _fmt_func_status(raw_status: Any) -> str:
+                s = str(raw_status or "")
+                mapping = {
+                    "abstain_fails_utility_vs_baseline": "Abstained (Fails Utility vs 5-NN)",
+                    "abstain_insufficient_validated_data": "Abstained (Insufficient Data)",
+                    "experimental_not_decision_grade": "Experimental (Direction Unverified)",
+                }
+                return mapping.get(s, s.replace("_", " ").strip().title())
+
+            def _fmt_conf_tier(raw_tier: Any) -> str:
+                t = str(raw_tier or "")
+                mapping = {
+                    "high_ge_70pct": "High conf. (>=70% verified)",
+                    "moderate_50_to_70pct": "Moderate conf. (50-70% verified)",
+                    "low_confidence_unverified_offline": "Low conf. (<50% verified offline)",
+                }
+                return mapping.get(t, t.replace("_", " ").strip())
+
+            def _fmt_abstain_reason(raw_status: Any, raw_reason: Any) -> str:
+                r = str(raw_reason or "")
+                st_key = str(raw_status or "")
+                if st_key == "abstain_fails_utility_vs_baseline" or "fails_utility_vs_5nn_baseline" in r:
+                    import re as _re
+                    m = _re.search(r"dR2_(-?\d+\.\d+)", r)
+                    dr2_txt = f"dR2 = {m.group(1)}" if m else "dR2 < 0"
+                    return f"Worse than 5-NN baseline ({dr2_txt}); small calibration set"
+                if "calib_mae_not_better_than_baseline" in r:
+                    return "Calibration MAE did not beat mean baseline"
+                if "insufficient_sample_size" in r:
+                    return "Insufficient calibration/test sample size"
+                return r.replace("_", " ").strip() or "Insufficient validated data"
+
             def _build_func_rows_html(task_obj: Dict[str, Any]) -> str:
                 cmap = task_obj.get("cells") or {}
                 out_rows = []
                 for s in SUBTYPES:
-                    c = cmap.get(s) or {"abstained": True, "status": "abstain_insufficient_validated_data", "reason": "missing"}
+                    c = cmap.get(s) or {"abstained": True, "status": "abstain_insufficient_validated_data", "reason": "insufficient_sample_size"}
+                    conf_disp = _fmt_conf_tier(c.get("confidence_tier"))
                     if c.get("abstained"):
+                        st_disp = _fmt_func_status(c.get("status"))
+                        rsn_disp = _fmt_abstain_reason(c.get("status"), c.get("reason"))
                         out_rows.append(
                             f"<tr><td><strong>Human {s}</strong></td>"
-                            f"<td><span class='badge badge-amber'>{_esc(c.get('status'))}</span></td>"
+                            f"<td><span class='badge badge-amber'>{_esc(st_disp)}</span></td>"
                             f"<td class='muted-note'>Abstained (excluded from ranking)</td>"
-                            f"<td class='muted-note'>{_esc(c.get('reason', ''))}</td>"
-                            f"<td class='muted-note'>{_esc(c.get('confidence_tier', 'N/A'))}</td></tr>"
+                            f"<td class='muted-note'>{_esc(rsn_disp)}</td>"
+                            f"<td class='muted-note'>{_esc(conf_disp)}</td></tr>"
                         )
                     else:
                         iv = c.get("interval_90") or {}
                         ad_f = c.get("applicability_domain") or {}
+                        claim_tag = "Empirical only" if "empirical" in str(c.get("calibration_claim", "")).lower() else "Marginal only"
                         out_rows.append(
                             f"<tr><td><strong>Human {s}</strong></td>"
                             f"<td><span class='badge badge-amber'>Experimental (Direction Unverified)</span></td>"
                             f"<td class='mono'><strong>{_fmt_num(c.get('prediction'), 3)}</strong></td>"
-                            f"<td class='mono'>[{_fmt_num(iv.get('lower'), 2)}, {_fmt_num(iv.get('upper'), 2)}] (w={_fmt_num(iv.get('width'), 2)})</td>"
-                            f"<td class='muted-note'>{_esc(c.get('confidence_tier', 'N/A'))} | AD: {'In' if ad_f.get('in_domain') else 'Out'} ({_fmt_num(ad_f.get('tanimoto_max'), 3)})</td></tr>"
+                            f"<td class='mono'>[{_fmt_num(iv.get('lower'), 2)}, {_fmt_num(iv.get('upper'), 2)}] (w={_fmt_num(iv.get('width'), 2)}) <span class='muted-note'>({claim_tag})</span></td>"
+                            f"<td class='muted-note'>{_esc(conf_disp)} | AD: {'In' if ad_f.get('in_domain') else 'Out'} ({_fmt_num(ad_f.get('tanimoto_max'), 3)})</td></tr>"
                         )
                 return "".join(out_rows)
 
@@ -2025,7 +2061,7 @@ with ws_single:
                     f"""
                     <div class="table-wrap">
                       <table class="data-table">
-                        <thead><tr><th>Subtype</th><th>Status</th><th>pEC50</th><th>90% CI (Marginal/Empirical)</th><th>Confidence &amp; AD</th></tr></thead>
+                        <thead><tr><th>Subtype</th><th>Status</th><th>pEC50</th><th>90% CI / Abstention Reason</th><th>Confidence &amp; AD</th></tr></thead>
                         <tbody>{ec_rows}</tbody>
                       </table>
                     </div>
@@ -2039,7 +2075,7 @@ with ws_single:
                     f"""
                     <div class="table-wrap">
                       <table class="data-table">
-                        <thead><tr><th>Subtype</th><th>Status</th><th>pIC50</th><th>90% CI (Marginal/Empirical)</th><th>Confidence &amp; AD</th></tr></thead>
+                        <thead><tr><th>Subtype</th><th>Status</th><th>pIC50</th><th>90% CI / Abstention Reason</th><th>Confidence &amp; AD</th></tr></thead>
                         <tbody>{ic_rows}</tbody>
                       </table>
                     </div>

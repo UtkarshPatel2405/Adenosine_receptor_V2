@@ -571,30 +571,59 @@ function renderOverviewTab(data) {
 
   tbody.innerHTML = rowsHtml;
 
+  const fmtFuncStatus = (raw) => {
+    const s = String(raw || "");
+    if (s === "abstain_fails_utility_vs_baseline") return "Abstained (Fails Utility vs 5-NN)";
+    if (s === "abstain_insufficient_validated_data") return "Abstained (Insufficient Data)";
+    if (s === "experimental_not_decision_grade") return "Experimental (Direction Unverified)";
+    return s.replace(/_/g, " ").trim();
+  };
+
+  const fmtConfTier = (raw) => {
+    const t = String(raw || "");
+    if (t === "high_ge_70pct") return "High conf. (>=70% verified)";
+    if (t === "moderate_50_to_70pct") return "Moderate conf. (50-70% verified)";
+    if (t === "low_confidence_unverified_offline") return "Low conf. (<50% verified offline)";
+    return t.replace(/_/g, " ").trim() || "N/A";
+  };
+
+  const fmtAbstainReason = (rawStatus, rawReason) => {
+    const r = String(rawReason || "");
+    if (rawStatus === "abstain_fails_utility_vs_baseline" || r.includes("fails_utility_vs_5nn_baseline")) {
+      const m = r.match(/dR2_(-?\d+\.\d+)/);
+      return `Worse than 5-NN baseline (${m ? `dR2 = ${m[1]}` : "dR2 < 0"}); small calibration set`;
+    }
+    if (r.includes("calib_mae_not_better_than_baseline")) return "Calibration MAE did not beat mean baseline";
+    if (r.includes("insufficient_sample_size")) return "Insufficient calibration/test sample size";
+    return r.replace(/_/g, " ").trim() || "Insufficient validated data";
+  };
+
   const renderFuncTable = (tableId, taskKey) => {
     const ft = document.querySelector(`#${tableId} tbody`);
     if (!ft) return;
     const taskObj = (data.functional_endpoints && data.functional_endpoints[taskKey]) || {};
     const cellsMap = taskObj.cells || {};
     ft.innerHTML = SUBTYPES.map((st) => {
-      const c = cellsMap[st] || { abstained: true, status: "abstain_insufficient_validated_data", reason: "missing" };
+      const c = cellsMap[st] || { abstained: true, status: "abstain_insufficient_validated_data", reason: "insufficient_sample_size" };
+      const confDisp = fmtConfTier(c.confidence_tier);
       if (c.abstained) {
         return `<tr>
           <td><strong>Human ${st}</strong></td>
-          <td><span class="badge badge-amber">${escapeHtml(c.status)}</span></td>
+          <td><span class="badge badge-amber">${escapeHtml(fmtFuncStatus(c.status))}</span></td>
           <td class="muted-note">Abstained (excluded from ranking)</td>
-          <td class="muted-note">${escapeHtml(c.reason || "insufficient_validated_data")}</td>
-          <td class="muted-note">${escapeHtml(c.confidence_tier || "N/A")}</td>
+          <td class="muted-note">${escapeHtml(fmtAbstainReason(c.status, c.reason))}</td>
+          <td class="muted-note">${escapeHtml(confDisp)}</td>
         </tr>`;
       }
       const iv = c.interval_90 || {};
       const adF = c.applicability_domain || {};
+      const claimTag = String(c.calibration_claim || "").toLowerCase().includes("empirical") ? "Empirical only" : "Marginal only";
       return `<tr>
         <td><strong>Human ${st}</strong></td>
         <td><span class="badge badge-amber">Experimental (Direction Unverified)</span></td>
         <td class="mono"><strong>${fmtNum(c.prediction, 3)}</strong></td>
-        <td class="mono">[${fmtNum(iv.lower, 2)}, ${fmtNum(iv.upper, 2)}] (w=${fmtNum(iv.width, 2)})</td>
-        <td class="muted-note">${escapeHtml(c.confidence_tier || "N/A")} | AD: ${adF.in_domain ? "In" : "Out"} (${fmtNum(adF.tanimoto_max, 3)})</td>
+        <td class="mono">[${fmtNum(iv.lower, 2)}, ${fmtNum(iv.upper, 2)}] (w=${fmtNum(iv.width, 2)}) <span class="muted-note">(${claimTag})</span></td>
+        <td class="muted-note">${escapeHtml(confDisp)} | AD: ${adF.in_domain ? "In" : "Out"} (${fmtNum(adF.tanimoto_max, 3)})</td>
       </tr>`;
     }).join("");
   };
