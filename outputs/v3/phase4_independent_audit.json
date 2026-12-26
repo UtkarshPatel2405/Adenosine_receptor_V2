@@ -1,8 +1,8 @@
 {
   "schema": "adeno-phase4-independent-audit/v3",
   "run_id": "ADENO_V3_20261222_144241_1429bb",
-  "n_checks": 29,
-  "n_passed": 29,
+  "n_checks": 32,
+  "n_passed": 32,
   "all_passed": true,
   "checks": {
     "raw_snapshot_sha256_immutable": true,
@@ -33,7 +33,10 @@
     "archived_outputs_unreachable_in_code": true,
     "train_inference_entity_id_parity_and_tautomer_invariance": true,
     "abstention_metadata_consistent_all_cells": true,
-    "presets_split_labels_match_global_split_v3": true
+    "presets_split_labels_match_global_split_v3": true,
+    "sequence_identity_v3_matches_table_s4": true,
+    "pyproject_version_matches_v3": true,
+    "efficacy_ood_returns_unclassified_not_nonfunctional": true
   },
   "details": {
     "e2e_recomputation": {

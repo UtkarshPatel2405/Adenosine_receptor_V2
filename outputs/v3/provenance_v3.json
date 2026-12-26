@@ -6,10 +6,11 @@
     "evaluation_report_v3": "ADENO_V3_20261222_144241_1429bb",
     "phase2_sensitivity": "ADENO_V3_20261222_144241_1429bb",
     "sanity_checks_v3": "ADENO_V3_20261222_144241_1429bb",
-    "y_randomization_v3": "ADENO_V3_20261222_144241_1429bb"
+    "y_randomization_v3": "ADENO_V3_20261222_144241_1429bb",
+    "sequence_identity_v3": "ADENO_V3_20261222_144241_1429bb"
   },
   "git": {
-    "commit": "bf7b70e4d79af8c6dfc2fb42f9501d66fdc0c993",
+    "commit": "c92d4f167c1bb9a6dbbbba651379098ec2a74d92",
     "branch": "fix/production-scientific-remediation"
   },
   "snapshot_mode": "offline_frozen_option_a_plus",
@@ -37,6 +38,7 @@
     "python -m src.train_v3",
     "python -m src.eval_v3",
     "python -m src.y_randomization_v3",
+    "python -m src.seq_identity_v3",
     "python -m src.provenance_v3"
   ],
   "package_versions": {
@@ -49,7 +51,14 @@
     "xgboost": "3.3.0",
     "lightgbm": "4.7.0",
     "mapie": "1.4.1",
-    "joblib": "1.5.3"
+    "joblib": "1.5.3",
+    "shap": "0.52.0",
+    "fastapi": "0.138.2",
+    "uvicorn": "0.49.0",
+    "streamlit": "1.58.0",
+    "plotly": "6.8.0",
+    "openpyxl": "3.1.5",
+    "python-dotenv": "1.2.2"
   },
   "open_blockers": [
     "Tail conditional coverage under-covers on binding_ki_kd A1 >=7.5 (81.7%), A3 <6.0 (78.9%), and A2B <6.0 (84.4%). All 90% conformal claims are strictly marginal.",
@@ -92,11 +101,12 @@
     "models/v3/functional_ic50/A2B_train_fit_fps.pkl": "b39c8c76160928c564a07c2e82b21dfa2d35117101290d70efff87bc06fc0ffc",
     "models/v3/functional_ic50/A3_bundle.pkl": "0f91a33139d48809dec3a693c296d53af867c10fe82d5f7933a1d6be8b15afad",
     "models/v3/functional_ic50/A3_train_fit_fps.pkl": "a31c4a6fc8eac471767eddb7a0855c942f5f099a21bccb6fe83065554e8b154e",
-    "outputs/v3/evaluation_report_v3.json": "7daa1003713155ff613186e04b8f31102374dbcb6e36ea656e929226ab938f0e",
+    "outputs/v3/evaluation_report_v3.json": "d97e8da7a4bbc884f2751f4057a286b3a7a7eec86c9fa83c2abb80ebd10d9acc",
     "outputs/v3/holdout_predictions_v3.parquet": "6587051109a9d2b5f3e161500ff9d074fa28fd5e16929bf0a0cf3bcb24dcbe0e",
     "outputs/v3/phase2_evaluation.json": "e83ef4f6ff7532478f0178cda6bbbaa01d4b34aa424976b9f7b8b4e978d39f4d",
     "outputs/v3/phase2_sensitivity.json": "1d163845ff05f98214794a9bbe28968c16a9cdfce25d3ba824acffb5776841d4",
-    "outputs/v3/sanity_checks_v3.json": "269878c8fca5fc8e0f87a7b4882f4a4923f114845871b4cca40e29a7da6540bc",
+    "outputs/v3/sanity_checks_v3.json": "e55b4d6c1db4774c6582373ce7051a2eec827d8d0bd7607c70f87e3538f28ed4",
+    "outputs/v3/sequence_identity_v3.json": "32238c70a099c0c40318161539defe61f945e2a1445ca41986c7aabd569eab1b",
     "outputs/v3/y_randomization_v3.json": "8b6658aead9f2b538bf0a5a5e6a74a633af38078e6893d5e12a66e09cc1b2291"
   }
 }
