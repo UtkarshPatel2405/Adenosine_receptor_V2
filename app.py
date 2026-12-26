@@ -322,7 +322,7 @@ def api_batch(req: BatchRequest) -> Dict[str, Any]:
                     "A3": cons.get("A3"),
                     "best_target": best_t,
                     "max_pki": round(top_pki, 3),
-                    "selectivity_margin": sel.get("selectivity_margin", 0.0),
+                    "selectivity_margin": sel.get("point_margin", sel.get("selectivity_margin", 0.0)),
                     "selectivity_fold": sel.get("selectivity_fold", 1.0),
                     "selectivity_classification": sel.get("classification", "N/A"),
                     "hits": res.get("target_hits", []),

@@ -20,6 +20,7 @@ from src.chem_utils import (
     generate_pdb_block,
     generate_sdf_block,
     qed_profile,
+    standardize_structure,
 )
 from src.config import APP_VERSION, OUTPUTS_DIR, PROCESSED_DATA_DIR, SUBTYPES
 from src.io_utils import list_prepared_local_pdbs, parse_batch_upload_text, resolve_local_pdb_path
@@ -261,10 +262,8 @@ def _load_benchmarks_bundle() -> Dict[str, Any]:
                 return json.load(f)
         return None
 
-    holdout_rows: List[Dict[str, Any]] = []
-    h_path = OUTPUTS_DIR / "holdout_predictions.csv"
     h_path = OUTPUTS_DIR / "v3" / "holdout_predictions_v3.parquet"
-    holdout_rows = []
+    holdout_rows: List[Dict[str, Any]] = []
     if h_path.is_file():
         hdf = pd.read_parquet(h_path)
         bdf = hdf[hdf["endpoint_task"] == "binding_ki_kd"].copy()
@@ -284,6 +283,7 @@ def _load_benchmarks_bundle() -> Dict[str, Any]:
     return {
         "evaluation_report_v3": _rj(OUTPUTS_DIR / "v3" / "evaluation_report_v3.json"),
         "endpoint_summary": _rj(PROCESSED_DATA_DIR / "canonical" / "endpoint_summary.json"),
+        "filter_audit": _rj(PROCESSED_DATA_DIR / "canonical" / "filter_audit.json"),
         "y_randomization_v3": _rj(OUTPUTS_DIR / "v3" / "y_randomization_v3.json"),
         "phase4_audit": _rj(OUTPUTS_DIR / "v3" / "phase4_independent_audit.json"),
         "holdout_predictions": holdout_rows,
@@ -1246,11 +1246,16 @@ if "batch_results" not in st.session_state:
     st.session_state["batch_results"] = None
 
 
+def _std_smiles(raw: Optional[str]) -> Optional[str]:
+    std = standardize_structure(raw) if isinstance(raw, str) else None
+    return std["canonical_smiles"] if std is not None else None
+
+
 def _apply_quick_tour(tour_key: str) -> None:
     cfg = QUICK_TOUR_EXAMPLES[tour_key]
     st.session_state["preset_select_widget"] = cfg["preset"]
     st.session_state["smiles_input_widget"] = cfg["smiles"]
-    st.session_state["profiled_smiles"] = canonicalize(cfg["smiles"]) or cfg["smiles"]
+    st.session_state["profiled_smiles"] = _std_smiles(cfg["smiles"]) or cfg["smiles"]
     st.session_state["quick_tour_callout"] = cfg["callout"]
 
 
@@ -1697,7 +1702,7 @@ with ws_single:
                     unsafe_allow_html=True,
                 )
 
-    target_smiles = canonicalize(st.session_state["profiled_smiles"])
+    target_smiles = _std_smiles(st.session_state["profiled_smiles"])
     data: Optional[Dict[str, Any]] = None
     if target_smiles:
         data = _cached_predict_bundle(target_smiles, threshold)
@@ -1897,8 +1902,14 @@ with ws_single:
                 st.subheader("Applicability Domain (OECD Principle 3)", help=HELP_AD)
                 violations = ad.get("property_violations") or ad.get("violations") or []
                 ad_status = ad.get("status") or ad.get("domain_status") or "Unknown"
-                best_t = data.get("best_target") or "None (Inactive across all subtypes)"
+                best_t = data.get("best_target") or "None (Inactive / Outside AD)"
                 best_disp = f"Human {best_t}" if best_t in SUBTYPES else best_t
+                ad_map_all = data.get("applicability_domain_by_subtype") or {}
+                ad_strip = " | ".join(
+                    f"{s}: {'In' if (ad_map_all.get(s) or {}).get('in_domain') else 'Out'} ({_fmt_num((ad_map_all.get(s) or {}).get('tanimoto_max'), 3)})"
+                    for s in SUBTYPES
+                )
+                ad_caveat = ad.get("ad_calibration_caveat") or "Thresholds calibrated on train_calib; move to train_fit OOF in v4."
                 st.markdown(
                     f"""
                     <div class="sci-card">
@@ -1907,9 +1918,12 @@ with ws_single:
                         <span class="muted-note mono">Primary Target: <strong>{_esc(best_disp)}</strong></span>
                       </div>
                       <div class="kv-list">
-                        <div class="kv-row"><span class="kv-key">Max Training Tanimoto</span><span class="kv-val mono">{_fmt_num(ad.get("tanimoto_max"), 3)}</span></div>
+                        <div class="kv-row"><span class="kv-key">Per-Subtype AD (train_fit)</span><span class="kv-val mono">{_esc(ad_strip)}</span></div>
+                        <div class="kv-row"><span class="kv-key">Primary Max Tanimoto</span><span class="kv-val mono">{_fmt_num(ad.get("tanimoto_max"), 3)}</span></div>
                         <div class="kv-row"><span class="kv-key">In Applicability Domain</span><span class="kv-val">{_esc(ad.get("in_domain_label") or ("Yes" if ad.get("in_domain") else "No"))}</span></div>
+                        <div class="kv-row"><span class="kv-key">AD Calibration Caveat</span><span class="kv-val">{_esc(ad_caveat)}</span></div>
                         <div class="kv-row"><span class="kv-key">Property Gate Violations</span><span class="kv-val">{_esc("; ".join(violations)) if violations else "None"}</span></div>
+                        <div class="kv-row"><span class="kv-key">Run ID / Schema</span><span class="kv-val mono">{_esc(data.get("run_id", "N/A"))} (v{_esc(data.get("api_schema_version", APP_VERSION))})</span></div>
                         <div class="kv-row"><span class="kv-key">Canonical SMILES</span><span class="kv-val mono">{_esc(data.get("smiles"))}</span></div>
                       </div>
                     </div>
@@ -2382,6 +2396,12 @@ with ws_single:
             neighbors_list, shap_data = _cached_neighbors_and_shap(target_smiles, shap_subtype)
 
             if shap_data and shap_data.get("features"):
+                if shap_data.get("note"):
+                    st.markdown(
+                        f'<div class="muted-note" style="margin-bottom:6px;"><strong>Explained Model:</strong> '
+                        f'{_esc(shap_data.get("model_explained", "N/A"))} (weight {_fmt_num(shap_data.get("model_weight"), 2)}) &middot; {_esc(shap_data["note"])}</div>',
+                        unsafe_allow_html=True,
+                    )
                 feats = shap_data["features"]
                 rev_feats = list(reversed(feats))
                 fig_shap = go.Figure(
@@ -2527,13 +2547,15 @@ with ws_batch:
             invalid_cnt = 0
             with st.spinner(f"Screening {len(lines)} compounds across A1, A2A, A2B, and A3..."):
                 for idx_b, raw_smi in enumerate(lines, start=1):
-                    canon_b = canonicalize(raw_smi)
+                    canon_b = _std_smiles(raw_smi)
                     if canon_b is None:
                         invalid_cnt += 1
                         continue
                     r_b = predict(canon_b, threshold=float(batch_thresh))
                     c_b = r_b["predictions"]["Consensus"]
                     ad_b = r_b["applicability_domain"]
+                    ad_map_b = r_b.get("applicability_domain_by_subtype") or {}
+                    in_ad_subs = [s for s in SUBTYPES if bool((ad_map_b.get(s) or {}).get("in_domain"))]
                     cns_b = r_b["cns_admet"]
                     sel_b = r_b["selectivity_spectrum"]
                     max_p = max(float(c_b.get(s, 0.0)) for s in SUBTYPES)
@@ -2546,10 +2568,13 @@ with ws_batch:
                         "A2A": round(float(c_b["A2A"]), 2),
                         "A2B": round(float(c_b["A2B"]), 2),
                         "A3": round(float(c_b["A3"]), 2),
-                        "Delta pKi": round(float(sel_b.get("selectivity_margin", 0.0)), 2),
+                        "Delta pKi": round(float(sel_b.get("point_margin", sel_b.get("selectivity_margin", 0.0))), 2),
+                        "Selectivity Class": sel_b.get("classification", "N/A"),
                         "Max Sim": round(float(ad_b.get("tanimoto_max", 0.0)), 3),
+                        "In-AD Subtypes": ", ".join(in_ad_subs) if in_ad_subs else "None",
                         "CNS-MPO": round(float(cns_b.get("cns_mpo_score", 0.0)), 2),
                         "Dataset": r_b.get("db_status", "de_novo"),
+                        "Readiness": "experimental_not_decision_grade",
                         "Is Hit": len(r_b.get("target_hits", [])) > 0,
                     })
             rows_out.sort(key=lambda x: x["Max pKi"], reverse=True)
@@ -2608,60 +2633,133 @@ with ws_bench:
         unsafe_allow_html=True,
     )
 
-    bc1, bc2 = st.columns(2, gap="large")
-    with bc1:
-        sub_rows = []
-        for s in SUBTYPES:
-            c = b_cells.get(s) or {}
-            m = c.get("test_metrics_v3") or {}
-            nn5 = (c.get("baselines") or {}).get("nn5_chiral_tanimoto") or {}
-            p5 = c.get("paired_vs_5nn_cluster_bootstrap") or {}
-            claim = "Empirical only (not conformal)" if "empirical" in str(c.get("calibration_claim", "")) else "Marginal only (tail <85%)"
-            p_val = p5.get("p_model_not_better_r2")
-            inc_tag = " (inconclusive)" if p_val is not None and p_val >= 0.05 else ""
-            sub_rows.append(
-                f"<tr><td><strong>Human {s}</strong></td><td class='mono'>{c.get('n_test', 'N/A')}</td>"
-                f"<td class='mono'><strong>{_fmt_num(m.get('r2'), 3)}</strong></td>"
-                f"<td class='mono'>{_fmt_num(m.get('spearman_rho'), 3)}</td>"
-                f"<td class='mono'>{_fmt_num(m.get('mae'), 3)}</td>"
-                f"<td class='mono'>{_fmt_num(nn5.get('r2'), 3)}</td>"
-                f"<td class='mono'>{_fmt_num(p5.get('delta_r2'), 3)}{inc_tag}</td>"
-                f"<td class='mono'>{_fmt_pct(m.get('coverage_90'), 1)}</td>"
-                f"<td><span class='badge badge-amber'>{claim}</span></td></tr>"
-            )
-        st.markdown(
-            f"""
-            <div class="sci-card">
-              <div class="sci-card-header"><h2 class="sci-card-title">Primary Binding Ki/Kd Metrics (Untouched Test)</h2></div>
-              <div class="table-wrap">
-                <table class="data-table">
-                  <thead><tr><th>Subtype</th><th>Test N</th><th>R2</th><th>Spearman</th><th>MAE</th><th>5-NN R2</th><th>dR2</th><th>Marg. Cov.</th><th>Claim</th></tr></thead>
-                  <tbody>{"".join(sub_rows)}</tbody>
-                </table>
-              </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
+    sub_rows = []
+    for s in SUBTYPES:
+        c = b_cells.get(s) or {}
+        m = c.get("test_metrics_v3") or {}
+        ci = (c.get("test_cluster_bootstrap_95ci") or {}).get("r2") or []
+        ci_str = f" [{_fmt_num(ci[0], 2)}, {_fmt_num(ci[1], 2)}]" if len(ci) == 2 else ""
+        nn5 = (c.get("baselines") or {}).get("nn5_chiral_tanimoto") or {}
+        p5 = c.get("paired_vs_5nn_cluster_bootstrap") or {}
+        claim = "Empirical only (not conformal)" if "empirical" in str(c.get("calibration_claim", "")) else "Marginal only (tail >=7.5: 81.7%)"
+        p_val = p5.get("p_model_not_better_r2")
+        d_val = p5.get("delta_r2")
+        if d_val is not None:
+            inc_tag = ", inconclusive" if p_val is not None and p_val >= 0.05 else ""
+            d_str = f"{'+' if d_val >= 0 else ''}{_fmt_num(d_val, 3)} (p={_fmt_num(p_val, 3)}{inc_tag})"
+        else:
+            d_str = "N/A"
+        sub_rows.append(
+            f"<tr><td><strong>Human {s}</strong></td><td class='mono'>{c.get('n_test', 'N/A')}</td>"
+            f"<td class='mono'><strong>{_fmt_num(m.get('r2'), 3)}</strong>{ci_str}</td>"
+            f"<td class='mono'>{_fmt_num(m.get('spearman_rho'), 3)}</td>"
+            f"<td class='mono'>{_fmt_num(m.get('mae'), 3)}</td>"
+            f"<td class='mono'>{_fmt_num(nn5.get('r2'), 3)}</td>"
+            f"<td class='mono'>{d_str}</td>"
+            f"<td class='mono'>{_fmt_pct(m.get('coverage_90'), 1)} ({_fmt_num(m.get('mean_width'), 2)})</td>"
+            f"<td><span class='badge badge-amber'>{claim}</span></td></tr>"
         )
-    with bc2:
-        fig_r2 = go.Figure()
-        fig_r2.add_trace(go.Bar(name="v3 Consensus", x=SUBTYPES, y=[(b_cells.get(s) or {}).get("test_metrics_v3", {}).get("r2") for s in SUBTYPES], marker_color="#0284C7"))
-        fig_r2.add_trace(go.Bar(name="5-NN Chiral Tanimoto", x=SUBTYPES, y=[((b_cells.get(s) or {}).get("baselines") or {}).get("nn5_chiral_tanimoto", {}).get("r2") for s in SUBTYPES], marker_color="#64748B"))
-        fig_r2.update_layout(
-            **PLOTLY_LIGHT_LAYOUT,
-            height=340,
-            barmode="group",
-            title="v3 Consensus vs 5-NN Chiral Tanimoto R2",
-            yaxis=dict(title="Untouched Test R2", gridcolor="#E2E8F0", zerolinecolor="#94A3B8"),
-            legend=dict(orientation="h", y=1.14, x=0.5, xanchor="center"),
-        )
-        st.plotly_chart(fig_r2, width="stretch")
+    st.markdown(
+        f"""
+        <div class="sci-card">
+          <div class="sci-card-header"><h2 class="sci-card-title">Primary Binding Ki/Kd Holdout Metrics (Global Connected-Component Split)</h2></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Subtype</th><th>Test N</th><th>Consensus R2 (95% CI)</th><th>Spearman</th><th>MAE</th><th>5-NN R2</th><th>Paired dR2 (p)</th><th>Marg. 90% Cov (Width)</th><th>Status / Claim</th></tr></thead>
+              <tbody>{"".join(sub_rows)}</tbody>
+            </table>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    fig_r2 = go.Figure()
+    fig_r2.add_trace(go.Bar(name="v3 Consensus", x=SUBTYPES, y=[(b_cells.get(s) or {}).get("test_metrics_v3", {}).get("r2") for s in SUBTYPES], marker_color="#0284C7"))
+    fig_r2.add_trace(go.Bar(name="5-NN Chiral Tanimoto", x=SUBTYPES, y=[((b_cells.get(s) or {}).get("baselines") or {}).get("nn5_chiral_tanimoto", {}).get("r2") for s in SUBTYPES], marker_color="#64748B"))
+    fig_r2.update_layout(
+        **PLOTLY_LIGHT_LAYOUT,
+        height=320,
+        barmode="group",
+        title="v3 Consensus vs 5-NN Chiral Tanimoto R2",
+        yaxis=dict(title="Untouched Test R2", gridcolor="#E2E8F0", zerolinecolor="#94A3B8"),
+        legend=dict(orientation="h", y=1.14, x=0.5, xanchor="center"),
+    )
+    st.plotly_chart(fig_r2, width="stretch")
 
     blockers = ev.get("open_blockers") or []
     if blockers:
         with st.expander("Open Blockers & Limitations (0/12 Decision-Grade)", expanded=True):
             for b in blockers:
                 st.markdown(f"- {b}")
+
+    es = bdata.get("endpoint_summary") or {}
+    fa = bdata.get("filter_audit") or {}
+    cc = fa.get("conservation_check") or {}
+    if es:
+        st.subheader("Canonical Endpoint Summary (Offline Frozen Snapshot Option A+)")
+        exact_n = int(cc.get("exact_eligible_raw", cc.get("exact_raw", 0)) or 0)
+        st.caption(
+            f"Raw: {int(cc.get('sum', 0) or 0):,} rows -> exact conservation: "
+            f"{'YES' if cc.get('exact_match') else 'NO'} "
+            f"(exact={exact_n:,}, censored={int(cc.get('censored_raw', 0) or 0):,}, "
+            f"quarantined={int(cc.get('quarantined_raw', 0) or 0):,})"
+        )
+        es_kpis = [
+            ("Canonical Rows", f"{int(es.get('total_canonical_rows', 0) or 0):,}"),
+            ("Unique Entities", f"{int(es.get('total_unique_entities', 0) or 0):,}"),
+            ("Murcko Scaffolds", f"{int(es.get('total_unique_scaffolds', 0) or 0):,}"),
+            ("Unique InChIKey14", f"{int(es.get('total_unique_inchikey14', 0) or 0):,}"),
+            ("Snapshot Mode", str(es.get("snapshot_mode", "offline_frozen_option_a_plus"))),
+        ]
+        st.markdown(
+            '<div class="kpi-grid">'
+            + "".join(f'<div class="kpi-card"><div class="kpi-label">{_esc(l)}</div><div class="kpi-value" style="font-size:17px;">{_esc(v)}</div></div>' for l, v in es_kpis)
+            + "</div>",
+            unsafe_allow_html=True,
+        )
+        ev_cells = ev.get("cells") or {}
+        es_rows = []
+        for task, subs in (es.get("cells") or {}).items():
+            for st_n in SUBTYPES:
+                d = (subs or {}).get(st_n)
+                if not d:
+                    continue
+                tier = ((ev_cells.get(task) or {}).get(st_n) or {}).get("readiness_tier") or d.get("modeling_eligibility") or "N/A"
+                es_rows.append(
+                    f"<tr><td><strong>{_esc(d.get('label', task))}</strong></td><td>{_esc(st_n)}</td>"
+                    f"<td class='mono'>{int(d.get('n_entities', 0) or 0):,}</td>"
+                    f"<td class='mono'>{int(d.get('n_scaffolds', 0) or 0):,}</td>"
+                    f"<td class='mono'>{_fmt_num(d.get('pct_confidence_verified_all'), 1)}%</td>"
+                    f"<td><span class='badge {_badge_class(tier)}'>{_esc(tier)}</span></td></tr>"
+                )
+        st.markdown(
+            f'<div class="sci-card"><div class="table-wrap"><table class="data-table">'
+            f'<thead><tr><th>Task</th><th>Subtype</th><th>Entities</th><th>Scaffolds</th><th>Verified Conf%</th><th>Readiness Tier</th></tr></thead>'
+            f'<tbody>{"".join(es_rows)}</tbody></table></div></div>',
+            unsafe_allow_html=True,
+        )
+
+    yr = bdata.get("y_randomization_v3") or {}
+    if yr and yr.get("per_subtype"):
+        st.subheader("100-Iteration Y-Randomization (Matched XGBoost Baseline Only)")
+        yr_sub = st.selectbox("Select Subtype for Y-Randomization", SUBTYPES, index=1, key="yrand_sub_st")
+        ys = (yr.get("per_subtype") or {}).get(yr_sub) or {}
+        if ys.get("shuffled_r2_scores"):
+            fig_yr = go.Figure(go.Histogram(x=ys["shuffled_r2_scores"], nbinsx=15, marker=dict(color="#64748B", line=dict(color="#FFFFFF", width=1)), name="Shuffled Null R2"))
+            fig_yr.add_vline(x=ys["real_r2"], line_dash="dash", line_color="#059669", line_width=3, annotation_text=f"Real XGB R2 = {_fmt_num(ys['real_r2'], 3)}", annotation_position="top left")
+            fig_yr.update_layout(
+                **PLOTLY_LIGHT_LAYOUT,
+                height=320,
+                xaxis=dict(title="Holdout R2 (Matched XGBoost Baseline Only)", gridcolor="#E2E8F0"),
+                yaxis=dict(title="Null Permutations (n=100)", gridcolor="#E2E8F0"),
+            )
+            st.plotly_chart(fig_yr, width="stretch")
+            st.caption(
+                f"Scope: Single matched XGBoost baseline only (not full consensus) | Real R2: {_fmt_num(ys.get('real_r2'), 3)} | "
+                f"Shuffled Mean R2: {_fmt_num(ys.get('shuffled_mean_r2'), 3)} (SD: {_fmt_num(ys.get('shuffled_std_r2'), 3)}) | "
+                f"p-value: {_fmt_num(ys.get('p_value'), 4)} | Leakage warning: {'Yes' if ys.get('leakage_warning') else 'No'}"
+            )
 
     pf1, pf2 = st.columns(2)
     with pf1:
