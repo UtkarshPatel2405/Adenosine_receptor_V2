@@ -1,8 +1,8 @@
 {
   "schema": "adeno-phase4-independent-audit/v3",
   "run_id": "ADENO_V3_20261222_144241_1429bb",
-  "n_checks": 26,
-  "n_passed": 26,
+  "n_checks": 29,
+  "n_passed": 29,
   "all_passed": true,
   "checks": {
     "raw_snapshot_sha256_immutable": true,
@@ -30,7 +30,10 @@
     "recal_cells_labeled_empirical_not_conformal": true,
     "predictor_v3_api_contract_valid": true,
     "legacy_root_outputs_archived": true,
-    "archived_outputs_unreachable_in_code": true
+    "archived_outputs_unreachable_in_code": true,
+    "train_inference_entity_id_parity_and_tautomer_invariance": true,
+    "abstention_metadata_consistent_all_cells": true,
+    "presets_split_labels_match_global_split_v3": true
   },
   "details": {
     "e2e_recomputation": {
@@ -39,7 +42,12 @@
       "max_abs_err_iv": 3.552713678800501e-15
     },
     "provenance_hash_mismatches": [],
-    "archive_code_references": []
+    "archive_code_references": [],
+    "entity_id_parity": {
+      "tautomer_max_err": 0.0,
+      "ib_meca_holdout_max_err": 0.00034819842815370095
+    },
+    "preset_split_mismatches": []
   },
   "unresolved_blockers": [
     "Tail conditional coverage under-covers on binding_ki_kd A1 >=7.5 (81.7%), A3 <6.0 (78.9%), and A2B <6.0 (84.4%). All 90% conformal claims are strictly marginal.",

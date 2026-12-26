@@ -81,6 +81,14 @@
         "intervals_overlap": false,
         "approx_prob_superiority": 0.9949,
         "classification": "Subtype-Selective (Non-Overlapping Marginal 90% CI)",
+        "calibration_claims_by_subtype": {
+          "A1": "unknown",
+          "A2A": "unknown",
+          "A2B": "unknown",
+          "A3": "unknown"
+        },
+        "contains_empirical_only_intervals": false,
+        "interval_calibration_note": "Marginal 90% intervals only; does not imply conditional/tail 90% coverage.",
         "pairwise_deltas": {
           "A1_vs_A2A": 2.13,
           "A1_vs_A2B": 1.856,
@@ -190,6 +198,14 @@
         "intervals_overlap": true,
         "approx_prob_superiority": 0.8167,
         "classification": "Tentative Preference (Overlapping 90% CI - Not Statistically Separated)",
+        "calibration_claims_by_subtype": {
+          "A1": "unknown",
+          "A2A": "unknown",
+          "A2B": "unknown",
+          "A3": "unknown"
+        },
+        "contains_empirical_only_intervals": false,
+        "interval_calibration_note": "Marginal 90% intervals only; does not imply conditional/tail 90% coverage.",
         "pairwise_deltas": {
           "A1_vs_A2A": 2.174,
           "A1_vs_A2B": 3.861,
@@ -239,48 +255,48 @@
       "entity_id": "CCCn1c(=O)[nH]c2[nH]c(-c3ccc(S(=O)(=O)N4CCN(c5ccc(Cl)cc5)CC4)cc3)nc2c1=O",
       "split_status": "train_calib",
       "predictions_pKi": {
-        "A1": 6.2346,
-        "A2A": 6.8649,
-        "A2B": 8.7376,
-        "A3": 5.9444
+        "A1": 5.9668,
+        "A2A": 6.7246,
+        "A2B": 8.9844,
+        "A3": 5.6519
       },
       "intervals_90_marginal": {
         "A1": {
-          "lower": 4.8138,
-          "upper": 7.6553
+          "lower": 5.0168,
+          "upper": 6.9168
         },
         "A2A": {
-          "lower": 5.7875,
-          "upper": 7.9423
+          "lower": 5.6326,
+          "upper": 7.8167
         },
         "A2B": {
-          "lower": 7.5512,
-          "upper": 9.924
+          "lower": 7.8863,
+          "upper": 10.0825
         },
         "A3": {
-          "lower": 4.8193,
-          "upper": 7.0695
+          "lower": 4.7079,
+          "upper": 6.5958
         }
       },
       "ad_by_subtype": {
         "A1": {
           "in_domain": true,
-          "tanimoto_max": 0.5735,
+          "tanimoto_max": 0.7705,
           "status": "Inside AD (Per-Subtype/Task Reference)"
         },
         "A2A": {
           "in_domain": true,
-          "tanimoto_max": 0.7463,
+          "tanimoto_max": 0.7705,
           "status": "Inside AD (Per-Subtype/Task Reference)"
         },
         "A2B": {
           "in_domain": true,
-          "tanimoto_max": 0.7576,
+          "tanimoto_max": 0.7705,
           "status": "Inside AD (Per-Subtype/Task Reference)"
         },
         "A3": {
           "in_domain": true,
-          "tanimoto_max": 0.5507,
+          "tanimoto_max": 0.7419,
           "status": "Inside AD (Per-Subtype/Task Reference)"
         }
       },
@@ -293,19 +309,27 @@
           "A1",
           "A3"
         ],
-        "point_margin": 1.873,
-        "selectivity_fold": 74.59,
-        "lcb_margin": -0.391,
-        "intervals_overlap": true,
-        "approx_prob_superiority": 0.9727,
-        "classification": "Tentative Preference (Overlapping 90% CI - Not Statistically Separated)",
+        "point_margin": 2.26,
+        "selectivity_fold": 181.89,
+        "lcb_margin": 0.07,
+        "intervals_overlap": false,
+        "approx_prob_superiority": 0.9918,
+        "classification": "Highly Selective (Non-Overlapping Marginal 90% CI)",
+        "calibration_claims_by_subtype": {
+          "A1": "unknown",
+          "A2A": "unknown",
+          "A2B": "unknown",
+          "A3": "unknown"
+        },
+        "contains_empirical_only_intervals": false,
+        "interval_calibration_note": "Marginal 90% intervals only; does not imply conditional/tail 90% coverage.",
         "pairwise_deltas": {
-          "A1_vs_A2A": -0.63,
-          "A1_vs_A2B": -2.503,
-          "A1_vs_A3": 0.29,
-          "A2A_vs_A2B": -1.873,
-          "A2A_vs_A3": 0.92,
-          "A2B_vs_A3": 2.793
+          "A1_vs_A2A": -0.758,
+          "A1_vs_A2B": -3.018,
+          "A1_vs_A3": 0.315,
+          "A2A_vs_A2B": -2.26,
+          "A2A_vs_A3": 1.073,
+          "A2B_vs_A3": 3.333
         },
         "threshold_used": 6.0
       },
@@ -408,6 +432,14 @@
         "intervals_overlap": true,
         "approx_prob_superiority": 0.5165,
         "classification": "Pan-Adenosine / Equipotent (Overlapping 90% CI)",
+        "calibration_claims_by_subtype": {
+          "A1": "unknown",
+          "A2A": "unknown",
+          "A2B": "unknown",
+          "A3": "unknown"
+        },
+        "contains_empirical_only_intervals": false,
+        "interval_calibration_note": "Marginal 90% intervals only; does not imply conditional/tail 90% coverage.",
         "pairwise_deltas": {
           "A1_vs_A2A": 0.095,
           "A1_vs_A2B": -0.152,
@@ -517,6 +549,14 @@
         "intervals_overlap": true,
         "approx_prob_superiority": 0.7299,
         "classification": "Tentative Preference (Overlapping 90% CI - Not Statistically Separated)",
+        "calibration_claims_by_subtype": {
+          "A1": "unknown",
+          "A2A": "unknown",
+          "A2B": "unknown",
+          "A3": "unknown"
+        },
+        "contains_empirical_only_intervals": false,
+        "interval_calibration_note": "Marginal 90% intervals only; does not imply conditional/tail 90% coverage.",
         "pairwise_deltas": {
           "A1_vs_A2A": 1.454,
           "A1_vs_A2B": 2.972,
@@ -626,6 +666,14 @@
         "intervals_overlap": true,
         "approx_prob_superiority": 0.582,
         "classification": "Pan-Adenosine / Equipotent (Overlapping 90% CI)",
+        "calibration_claims_by_subtype": {
+          "A1": "unknown",
+          "A2A": "unknown",
+          "A2B": "unknown",
+          "A3": "unknown"
+        },
+        "contains_empirical_only_intervals": false,
+        "interval_calibration_note": "Marginal 90% intervals only; does not imply conditional/tail 90% coverage.",
         "pairwise_deltas": {
           "A1_vs_A2A": 1.062,
           "A1_vs_A2B": 2.392,
@@ -735,6 +783,14 @@
         "intervals_overlap": true,
         "approx_prob_superiority": 0.5505,
         "classification": "Inactive or Out of Domain",
+        "calibration_claims_by_subtype": {
+          "A1": "unknown",
+          "A2A": "unknown",
+          "A2B": "unknown",
+          "A3": "unknown"
+        },
+        "contains_empirical_only_intervals": false,
+        "interval_calibration_note": "Marginal 90% intervals only; does not imply conditional/tail 90% coverage.",
         "pairwise_deltas": {
           "A1_vs_A2A": 0.171,
           "A1_vs_A2B": 1.401,

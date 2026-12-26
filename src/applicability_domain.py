@@ -156,7 +156,7 @@ def check_applicability_domain_v3(smiles: str, endpoint_task: str, subtype: str)
             "reference_source": "none",
         }
 
-    mol = Chem.MolFromSmiles(std["canonical_smiles"])
+    mol = Chem.MolFromSmiles(std["entity_id"])
     if mol is None:
         return {
             "in_domain": False,

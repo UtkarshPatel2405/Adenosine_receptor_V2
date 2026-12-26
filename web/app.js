@@ -333,6 +333,9 @@ async function runSinglePrediction() {
   const btn = document.getElementById("btn-profile-molecule");
 
   if (!smiles) {
+    state.currentPrediction = null;
+    document.getElementById("single-results-shell").classList.add("hidden");
+    document.getElementById("db-lookup-banner").classList.add("hidden");
     setBanner(statusBar, "Please enter a valid SMILES string or choose a reference ligand preset.", "error");
     return;
   }
@@ -374,6 +377,9 @@ async function runSinglePrediction() {
       loadChemicalSpaceAndShap(data.smiles, bestTarget);
     }
   } catch (err) {
+    state.currentPrediction = null;
+    document.getElementById("single-results-shell").classList.add("hidden");
+    document.getElementById("db-lookup-banner").classList.add("hidden");
     setBanner(statusBar, `Prediction failed: ${err.message}`, "error");
   } finally {
     btn.disabled = false;
@@ -538,7 +544,7 @@ function renderOverviewTab(data) {
 
   const tbody = document.querySelector("#model-comparison-table tbody");
   const modelRows = [
-    { label: "Consensus (Experimental, Not Decision-Grade)", key: "Consensus", highlight: true },
+    { label: "Consensus prediction (not decision-grade)", key: "Consensus", highlight: true },
     { label: "Ridge (Linear Baseline Candidate)", key: "Ridge" },
     { label: "XGBoost (Active Where Weight > 0)", key: "XGBoost" },
     { label: "LightGBM (Active Where Weight > 0)", key: "LightGBM" },

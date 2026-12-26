@@ -56,7 +56,7 @@ def build_provenance_v3() -> Dict[str, Any]:
     artifact_hashes: Dict[str, str] = {}
     for folder in (CANONICAL_DATA_DIR, V3_MOD, V3_OUT):
         for p in sorted(folder.rglob("*")):
-            if p.is_file() and p.name != "provenance_v3.json":
+            if p.is_file() and p.name not in ("provenance_v3.json", "phase4_independent_audit.json"):
                 rel = p.relative_to(ROOT_DIR).as_posix()
                 dig = _sha256(p)
                 if dig:

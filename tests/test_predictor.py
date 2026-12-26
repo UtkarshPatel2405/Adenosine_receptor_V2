@@ -96,3 +96,22 @@ class TestPredictContract:
     def test_invalid_smiles_raises(self):
         with pytest.raises(ValueError, match="Invalid SMILES"):
             predict("INVALID_SMILES_XYZ")
+
+    def test_tautomer_representation_invariance(self):
+        from src.chem_utils import standardize_structure
+        from src.presets import PRESETS
+
+        for name in ("IB-MECA (CF101)", "PSB-603"):
+            std = standardize_structure(PRESETS[name]["smiles"])
+            assert std is not None
+            p_canon = predict(std["canonical_smiles"])
+            p_entity = predict(std["entity_id"])
+            assert p_canon["featurized_smiles"] == std["entity_id"]
+            assert p_entity["featurized_smiles"] == std["entity_id"]
+            for st in SUBTYPES:
+                assert p_canon["predictions"]["Consensus"][st] == pytest.approx(
+                    p_entity["predictions"]["Consensus"][st], abs=1e-6
+                )
+                assert p_canon["applicability_domain_by_subtype"][st]["tanimoto_max"] == pytest.approx(
+                    p_entity["applicability_domain_by_subtype"][st]["tanimoto_max"], abs=1e-6
+                )

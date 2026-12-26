@@ -9,7 +9,7 @@
     "y_randomization_v3": "ADENO_V3_20261222_144241_1429bb"
   },
   "git": {
-    "commit": "691aad7546ce472860746a6d85862c41ffa55bc5",
+    "commit": "bf7b70e4d79af8c6dfc2fb42f9501d66fdc0c993",
     "branch": "fix/production-scientific-remediation"
   },
   "snapshot_mode": "offline_frozen_option_a_plus",
@@ -71,7 +71,7 @@
     "data/processed/canonical/quarantined_records.parquet": "f7464e31a5f3d26af00022f971158167291e49423c66040904a92a059b651f89",
     "data/processed/canonical/raw_snapshot_manifest.json": "fb4deab358b373ed3db68e0ed38151f46e8c018c955b55170dc4421e602c368b",
     "data/processed/canonical/smiles_standardization_cache.json": "f3d70120c92a57e491591a3c945a15e73161995c3b08115019c6329ae19e192e",
-    "models/v3/ad_thresholds_v3.json": "24178f52e4d5b47ae10d750e19f115afbf76e92690909e3052527aaf5c6efeeb",
+    "models/v3/ad_thresholds_v3.json": "d9eab21ee0130d785262737a2ebf1c952a269820da5cd93aade7ab786ee8d223",
     "models/v3/binding_ki_kd/A1_bundle.pkl": "1cdc64f0921a0db1492d2e4ff452fb13fe349aedef3671f9778879b7b90ac03f",
     "models/v3/binding_ki_kd/A1_train_fit_fps.pkl": "e4faefcca35cd1de3edbf4e86140d649ae881f2e46649e464fc6314fab11a8ff",
     "models/v3/binding_ki_kd/A2A_bundle.pkl": "084dd702ef5497170b3ca40a9d17ffd444b6b4320c4273de079eeaf9f6c9cae1",
@@ -92,12 +92,11 @@
     "models/v3/functional_ic50/A2B_train_fit_fps.pkl": "b39c8c76160928c564a07c2e82b21dfa2d35117101290d70efff87bc06fc0ffc",
     "models/v3/functional_ic50/A3_bundle.pkl": "0f91a33139d48809dec3a693c296d53af867c10fe82d5f7933a1d6be8b15afad",
     "models/v3/functional_ic50/A3_train_fit_fps.pkl": "a31c4a6fc8eac471767eddb7a0855c942f5f099a21bccb6fe83065554e8b154e",
-    "outputs/v3/evaluation_report_v3.json": "451cb568228a2436b78b4dd502e8520134d37226b08f0291ead4d988f0a39b72",
+    "outputs/v3/evaluation_report_v3.json": "7daa1003713155ff613186e04b8f31102374dbcb6e36ea656e929226ab938f0e",
     "outputs/v3/holdout_predictions_v3.parquet": "6587051109a9d2b5f3e161500ff9d074fa28fd5e16929bf0a0cf3bcb24dcbe0e",
     "outputs/v3/phase2_evaluation.json": "e83ef4f6ff7532478f0178cda6bbbaa01d4b34aa424976b9f7b8b4e978d39f4d",
     "outputs/v3/phase2_sensitivity.json": "1d163845ff05f98214794a9bbe28968c16a9cdfce25d3ba824acffb5776841d4",
-    "outputs/v3/phase4_independent_audit.json": "fc30990e7f7fb2b5c2db4fe91326db7c87054895a180427933e13f19032040cb",
-    "outputs/v3/sanity_checks_v3.json": "90c370f9ef89fa8e835398ffd0dc3809beb672cfcb5a7d79fa6ef9557245f0df",
-    "outputs/v3/y_randomization_v3.json": "e4b4f7b39fc4b97653d298040207bebbe94d5d16a601370d1f33b42a4c24ee54"
+    "outputs/v3/sanity_checks_v3.json": "269878c8fca5fc8e0f87a7b4882f4a4923f114845871b4cca40e29a7da6540bc",
+    "outputs/v3/y_randomization_v3.json": "8b6658aead9f2b538bf0a5a5e6a74a633af38078e6893d5e12a66e09cc1b2291"
   }
 }

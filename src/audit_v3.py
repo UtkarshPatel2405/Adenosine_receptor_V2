@@ -47,7 +47,7 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def run_independent_audit() -> Dict[str, Any]:
+def run_independent_audit(write_report: bool = True) -> Dict[str, Any]:
     checks: Dict[str, bool] = {}
     details: Dict[str, Any] = {}
 
@@ -165,8 +165,6 @@ def run_independent_audit() -> Dict[str, Any]:
     checks["single_run_id_across_all_v3_artifacts"] = bool(len(set(prov["run_id_checks"].values())) == 1)
     bad_hashes = []
     for rel, expected_h in prov["artifact_sha256"].items():
-        if rel.endswith("phase4_independent_audit.json"):
-            continue
         p = ROOT_DIR / rel
         if not p.is_file() or _sha256(p) != expected_h:
             bad_hashes.append(rel)
@@ -245,6 +243,60 @@ def run_independent_audit() -> Dict[str, Any]:
     checks["archived_outputs_unreachable_in_code"] = bool(len(archive_refs) == 0)
     details["archive_code_references"] = archive_refs
 
+    # 9. Train/inference entity_id parity, tautomer invariance, abstention consistency, and preset split labels
+    from src.chem_utils import standardize_structure
+    from src.presets import PRESETS
+
+    b_hdf = hdf[hdf["endpoint_task"] == TASK_BINDING_KI_KD]
+    parity_max_err = 0.0
+    taut_max_err = 0.0
+    for pname in ("IB-MECA (CF101)", "PSB-603"):
+        std_p = standardize_structure(PRESETS[pname]["smiles"])
+        assert std_p is not None
+        p_can = predict_v3(std_p["canonical_smiles"])
+        p_ent = predict_v3(std_p["entity_id"])
+        if p_can.get("featurized_smiles") != std_p["entity_id"] or p_ent.get("featurized_smiles") != std_p["entity_id"]:
+            taut_max_err = max(taut_max_err, 999.0)
+        for st in SUBTYPES:
+            taut_max_err = max(
+                taut_max_err,
+                abs(float(p_can["predictions"]["Consensus"][st]) - float(p_ent["predictions"]["Consensus"][st])),
+                abs(float(p_can["applicability_domain_by_subtype"][st]["tanimoto_max"]) - float(p_ent["applicability_domain_by_subtype"][st]["tanimoto_max"])),
+            )
+        if pname == "IB-MECA (CF101)":
+            sub_h = b_hdf[b_hdf["entity_id"] == std_p["entity_id"]]
+            for row_h in sub_h.itertuples(index=False):
+                parity_max_err = max(
+                    parity_max_err,
+                    abs(float(p_can["predictions"]["Consensus"][row_h.target_subtype]) - float(row_h.y_pred_cal)),
+                )
+    checks["train_inference_entity_id_parity_and_tautomer_invariance"] = bool(taut_max_err < 1e-6 and parity_max_err < 1e-2)
+    details["entity_id_parity"] = {"tautomer_max_err": taut_max_err, "ib_meca_holdout_max_err": parity_max_err}
+
+    abst_consistent = True
+    for task, subs in ev["cells"].items():
+        for st, c in subs.items():
+            rt_ab = str(c.get("readiness_tier", "")).startswith("abstain_")
+            as_ab = str(c.get("abstention_status", "")).startswith("abstain_")
+            if rt_ab != as_ab:
+                abst_consistent = False
+            if rt_ab and not str(c.get("abstention_reason") or "").strip():
+                abst_consistent = False
+    checks["abstention_metadata_consistent_all_cells"] = abst_consistent
+
+    tr_fit_s = set(split["train_fit"])
+    tr_cal_s = set(split["train_calib"])
+    te_s = set(split["test"])
+    preset_bad = []
+    for k, v in PRESETS.items():
+        std_k = standardize_structure(v["smiles"])
+        eid_k = std_k["entity_id"] if std_k else ""
+        actual_split = "train_fit" if eid_k in tr_fit_s else "train_calib" if eid_k in tr_cal_s else "test" if eid_k in te_s else "de_novo"
+        if v.get("split") != actual_split:
+            preset_bad.append(f"{k}: labeled {v.get('split')} vs actual {actual_split}")
+    checks["presets_split_labels_match_global_split_v3"] = bool(len(preset_bad) == 0)
+    details["preset_split_mismatches"] = preset_bad
+
     payload = {
         "schema": "adeno-phase4-independent-audit/v3",
         "run_id": prov["run_id"],
@@ -255,9 +307,10 @@ def run_independent_audit() -> Dict[str, Any]:
         "details": details,
         "unresolved_blockers": ev["open_blockers"],
     }
-    out_path = V3_OUT / "phase4_independent_audit.json"
-    with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2)
+    if write_report:
+        out_path = V3_OUT / "phase4_independent_audit.json"
+        with open(out_path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2)
     logger.info("Independent audit complete: %d/%d PASSED.", payload["n_passed"], payload["n_checks"])
     return payload
 

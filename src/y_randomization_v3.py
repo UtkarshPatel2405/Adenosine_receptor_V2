@@ -54,9 +54,9 @@ def run_y_randomization_v3(n_iterations: int = 100) -> Dict[str, Any]:
         tr = sub[sub["entity_id"].isin(tr_set)].reset_index(drop=True)
         te = sub[sub["entity_id"].isin(te_set)].reset_index(drop=True)
 
-        X_tr, _ = featurize_smiles_matrix_chiral(tr["canonical_smiles"].tolist())
+        X_tr, _ = featurize_smiles_matrix_chiral(tr["entity_id"].tolist())
         y_tr = tr["p_value"].to_numpy(dtype=float)
-        X_te, _ = featurize_smiles_matrix_chiral(te["canonical_smiles"].tolist())
+        X_te, _ = featurize_smiles_matrix_chiral(te["entity_id"].tolist())
         y_te = te["p_value"].to_numpy(dtype=float)
 
         real_pipe = Pipeline([

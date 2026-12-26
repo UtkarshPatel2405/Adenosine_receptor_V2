@@ -302,7 +302,7 @@ def _run_sanity_checks(canonical_df: pd.DataFrame, split: Dict[str, Any]) -> Dic
         std = standardize_structure(smi)
         assert std is not None
         eid = std["entity_id"]
-        X_one, fps_one = featurize_smiles_matrix_chiral([std["canonical_smiles"]])
+        X_one, fps_one = featurize_smiles_matrix_chiral([eid])
         q_fp = fps_one[0]
 
         preds: Dict[str, float] = {}
@@ -310,7 +310,7 @@ def _run_sanity_checks(canonical_df: pd.DataFrame, split: Dict[str, Any]) -> Dic
         ad_map: Dict[str, Dict[str, Any]] = {}
         for st in SUBTYPES:
             b = bundles[st]
-            ad = check_applicability_domain_v3(std["canonical_smiles"], TASK_BINDING_KI_KD, st)
+            ad = check_applicability_domain_v3(eid, TASK_BINDING_KI_KD, st)
             ad_map[st] = ad
             active = b["active_models"]
             w = b["weights"]
@@ -349,8 +349,8 @@ def _run_sanity_checks(canonical_df: pd.DataFrame, split: Dict[str, Any]) -> Dic
         }
 
     # Pre-specified qualitative expectation checks (no tuning!)
-    d_fp = _morgan_bits_chiral(records["D-Adenosine"]["smiles"])
-    l_fp = _morgan_bits_chiral(records["L-Adenosine"]["smiles"])
+    d_fp = _morgan_bits_chiral(records["D-Adenosine"]["entity_id"])
+    l_fp = _morgan_bits_chiral(records["L-Adenosine"]["entity_id"])
     checks = {
         "DPCPX_no_agonist_av_block_alert": "HIGH" not in records["DPCPX"]["safety_heuristic"]["a1_bradycardia_risk"],
         "DPCPX_xanthine_asn_anchor_true": bool(records["DPCPX"]["pocket_heuristic"]["asn_anchor_hbond"]),
@@ -420,7 +420,7 @@ def run_phase3_eval() -> Dict[str, Any]:
             te_df = sub_df[sub_df["entity_id"].isin(te_set)].reset_index(drop=True)
 
             # --- 1) Calib-only diagnostics & empirical AD calibration (ZERO test peeking!) ---
-            X_cal, fps_cal = featurize_smiles_matrix_chiral(cal_df["canonical_smiles"].tolist())
+            X_cal, fps_cal = featurize_smiles_matrix_chiral(cal_df["entity_id"].tolist())
             y_cal = cal_df["p_value"].to_numpy(dtype=float)
             active = bundle["active_models"]
             w = bundle["weights"]
@@ -541,12 +541,19 @@ def run_phase3_eval() -> Dict[str, Any]:
             paired_vs_5nn = _paired_vs_5nn_bootstrap(y_te, p_te, p_5nn, grp_te, n_boot=BOOT_ITERS, seed=BOOT_SEED)
 
             # Post-evaluation deployment utility gate (no model retraining or test-set tuning)
+            abst_status_final = cmeta["abstention_status"]
+            abst_reason_final = cmeta["abstention_reason"]
+            abst_stage = "pre_test_calibration_gate" if str(abst_status_final).startswith("abstain_") else "none"
+
             d_r2 = paired_vs_5nn.get("delta_r2")
             if task != TASK_BINDING_KI_KD and d_r2 is not None and d_r2 < 0.0:
                 readiness = "abstain_fails_utility_vs_baseline"
                 fail_tag = f"fails_utility_vs_5nn_baseline_dR2_{d_r2:.3f}"
                 reasons.append(fail_tag)
                 unresolved_blockers.append(fail_tag)
+                abst_status_final = "abstain_fails_utility_vs_baseline"
+                abst_reason_final = fail_tag
+                abst_stage = "post_evaluation_utility_gate"
 
             if readiness.startswith("abstain_"):
                 calibration_claim = "none_abstained"
@@ -559,6 +566,9 @@ def run_phase3_eval() -> Dict[str, Any]:
 
             eval_cells[task][st] = {
                 **cmeta,
+                "abstention_status": abst_status_final,
+                "abstention_reason": abst_reason_final,
+                "abstention_stage": abst_stage,
                 "readiness_tier": readiness,
                 "readiness_reasons": reasons,
                 "unresolved_blockers": unresolved_blockers,

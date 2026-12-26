@@ -1,7 +1,7 @@
 {
   "schema": "adeno-evaluation-report/v3",
   "run_id": "ADENO_V3_20261222_144241_1429bb",
-  "elapsed_sec": 98.79,
+  "elapsed_sec": 98.92,
   "split_sha256": "baafb45f59e6b880503461de78f77e5d2347a9f6315b86b8228f50def1135d33",
   "bootstrap_config": {
     "method": "connected_component_cluster_bootstrap",
@@ -195,14 +195,15 @@
             "test_r2": 0.33779
           }
         },
+        "abstention_stage": "none",
         "readiness_tier": "experimental_not_decision_grade",
         "readiness_reasons": [
-          "calib_tail_lt_6.0_cov_0.845_lt_0.85",
+          "calib_tail_lt_6.0_cov_0.825_lt_0.85",
           "calib_tail_ge_7.5_cov_0.774_lt_0.85",
           "unresolved_test_tail_ge_7.5_cov_0.817_lt_0.85"
         ],
         "unresolved_blockers": [
-          "calib_tail_lt_6.0_cov_0.845_lt_0.85",
+          "calib_tail_lt_6.0_cov_0.825_lt_0.85",
           "calib_tail_ge_7.5_cov_0.774_lt_0.85",
           "unresolved_test_tail_ge_7.5_cov_0.817_lt_0.85"
         ],
@@ -211,22 +212,22 @@
         ],
         "calibration_claim": "marginal_90_conformal_only_not_conditional",
         "excluded_from_ranking": false,
-        "calib_slope_actual": 1.0465,
+        "calib_slope_actual": 1.0318,
         "calib_tail_diagnostics": {
           "lt_6.0": {
             "n": 200,
-            "calib_cov90": 0.845,
-            "calib_mae": 0.8
+            "calib_cov90": 0.825,
+            "calib_mae": 0.7765
           },
           "6.0_to_7.5": {
             "n": 413,
             "calib_cov90": 0.9855,
-            "calib_mae": 0.4129
+            "calib_mae": 0.4147
           },
           "ge_7.5": {
             "n": 133,
             "calib_cov90": 0.7744,
-            "calib_mae": 0.9228
+            "calib_mae": 0.8974
           }
         },
         "uq_leakage_audit": {
@@ -599,6 +600,7 @@
             "test_r2": 0.53316
           }
         },
+        "abstention_stage": "none",
         "readiness_tier": "experimental_not_decision_grade",
         "readiness_reasons": [
           "unresolved_blocker_2dof_recal_on_train_calib"
@@ -609,22 +611,22 @@
         "unresolved_tail_blockers": [],
         "calibration_claim": "empirical_calibration_only_not_finite_sample_conformal",
         "excluded_from_ranking": false,
-        "calib_slope_actual": 1.0045,
+        "calib_slope_actual": 1.0083,
         "calib_tail_diagnostics": {
           "lt_6.0": {
             "n": 176,
-            "calib_cov90": 0.858,
-            "calib_mae": 0.6956
+            "calib_cov90": 0.8523,
+            "calib_mae": 0.6761
           },
           "6.0_to_7.5": {
             "n": 397,
-            "calib_cov90": 0.9496,
-            "calib_mae": 0.4632
+            "calib_cov90": 0.9547,
+            "calib_mae": 0.4526
           },
           "ge_7.5": {
             "n": 287,
-            "calib_cov90": 0.885,
-            "calib_mae": 0.6542
+            "calib_cov90": 0.8676,
+            "calib_mae": 0.6636
           }
         },
         "uq_leakage_audit": {
@@ -997,6 +999,7 @@
             "test_r2": 0.51462
           }
         },
+        "abstention_stage": "none",
         "readiness_tier": "experimental_not_decision_grade",
         "readiness_reasons": [
           "unresolved_blocker_2dof_recal_on_train_calib",
@@ -1011,22 +1014,22 @@
         ],
         "calibration_claim": "empirical_calibration_only_not_finite_sample_conformal",
         "excluded_from_ranking": false,
-        "calib_slope_actual": 1.0499,
+        "calib_slope_actual": 1.0232,
         "calib_tail_diagnostics": {
           "lt_6.0": {
             "n": 29,
             "calib_cov90": 0.8621,
-            "calib_mae": 0.6352
+            "calib_mae": 0.7009
           },
           "6.0_to_7.5": {
             "n": 149,
-            "calib_cov90": 0.9262,
-            "calib_mae": 0.4861
+            "calib_cov90": 0.9329,
+            "calib_mae": 0.4788
           },
           "ge_7.5": {
             "n": 117,
-            "calib_cov90": 0.9316,
-            "calib_mae": 0.603
+            "calib_cov90": 0.8889,
+            "calib_mae": 0.5715
           }
         },
         "uq_leakage_audit": {
@@ -1399,6 +1402,7 @@
             "test_r2": 0.42121
           }
         },
+        "abstention_stage": "none",
         "readiness_tier": "experimental_not_decision_grade",
         "readiness_reasons": [
           "unresolved_blocker_2dof_recal_on_train_calib",
@@ -1413,22 +1417,22 @@
         ],
         "calibration_claim": "empirical_calibration_only_not_finite_sample_conformal",
         "excluded_from_ranking": false,
-        "calib_slope_actual": 1.0254,
+        "calib_slope_actual": 1.009,
         "calib_tail_diagnostics": {
           "lt_6.0": {
             "n": 140,
             "calib_cov90": 0.8714,
-            "calib_mae": 0.7409
+            "calib_mae": 0.7385
           },
           "6.0_to_7.5": {
             "n": 314,
             "calib_cov90": 0.9682,
-            "calib_mae": 0.4665
+            "calib_mae": 0.4763
           },
           "ge_7.5": {
             "n": 288,
-            "calib_cov90": 0.8611,
-            "calib_mae": 0.6948
+            "calib_cov90": 0.8542,
+            "calib_mae": 0.6941
           }
         },
         "uq_leakage_audit": {
@@ -1803,6 +1807,7 @@
             "test_r2": 0.78954
           }
         },
+        "abstention_stage": "none",
         "readiness_tier": "experimental_not_decision_grade",
         "readiness_reasons": [
           "small_calib_n_49_lt_100"
@@ -1811,22 +1816,22 @@
         "unresolved_tail_blockers": [],
         "calibration_claim": "marginal_90_conformal_only_not_conditional",
         "excluded_from_ranking": true,
-        "calib_slope_actual": 1.2597,
+        "calib_slope_actual": 1.2536,
         "calib_tail_diagnostics": {
           "lt_6.0": {
             "n": 5,
-            "calib_cov90": 1.0,
-            "calib_mae": 0.8665
+            "calib_cov90": 0.8,
+            "calib_mae": 0.8568
           },
           "6.0_to_7.5": {
             "n": 17,
             "calib_cov90": 1.0,
-            "calib_mae": 0.41
+            "calib_mae": 0.4058
           },
           "ge_7.5": {
             "n": 27,
             "calib_cov90": 0.8889,
-            "calib_mae": 0.493
+            "calib_mae": 0.4867
           }
         },
         "uq_leakage_audit": {
@@ -2187,6 +2192,7 @@
             "test_r2": 0.62322
           }
         },
+        "abstention_stage": "pre_test_calibration_gate",
         "readiness_tier": "abstain_insufficient_validated_data",
         "readiness_reasons": [
           "calib_mae_not_better_than_baseline"
@@ -2195,22 +2201,22 @@
         "unresolved_tail_blockers": [],
         "calibration_claim": "none_abstained",
         "excluded_from_ranking": true,
-        "calib_slope_actual": 0.0156,
+        "calib_slope_actual": 0.0391,
         "calib_tail_diagnostics": {
           "lt_6.0": {
             "n": 15,
-            "calib_cov90": 0.6667,
-            "calib_mae": 1.7525
+            "calib_cov90": 0.6,
+            "calib_mae": 1.7508
           },
           "6.0_to_7.5": {
             "n": 25,
             "calib_cov90": 1.0,
-            "calib_mae": 0.5475
+            "calib_mae": 0.5447
           },
           "ge_7.5": {
             "n": 9,
             "calib_cov90": 1.0,
-            "calib_mae": 0.6137
+            "calib_mae": 0.6102
           }
         },
         "uq_leakage_audit": {
@@ -2396,8 +2402,8 @@
         "n_train_fit": 141,
         "n_calib": 35,
         "n_test": 44,
-        "abstention_status": "validated",
-        "abstention_reason": null,
+        "abstention_status": "abstain_fails_utility_vs_baseline",
+        "abstention_reason": "fails_utility_vs_5nn_baseline_dR2_-0.324",
         "ridge_alpha": 10.0,
         "weights": {
           "Ridge": 0.28952,
@@ -2553,11 +2559,12 @@
             "test_r2": 0.26812
           }
         },
+        "abstention_stage": "post_evaluation_utility_gate",
         "readiness_tier": "abstain_fails_utility_vs_baseline",
         "readiness_reasons": [
           "low_confidence_unverified_offline",
           "small_calib_n_35_lt_100",
-          "calib_slope_out_of_range_1.3515",
+          "calib_slope_out_of_range_1.3554",
           "unresolved_blocker_2dof_recal_on_train_calib",
           "fails_utility_vs_5nn_baseline_dR2_-0.324"
         ],
@@ -2568,22 +2575,22 @@
         "unresolved_tail_blockers": [],
         "calibration_claim": "none_abstained",
         "excluded_from_ranking": true,
-        "calib_slope_actual": 1.3515,
+        "calib_slope_actual": 1.3554,
         "calib_tail_diagnostics": {
           "lt_6.0": {
             "n": 24,
             "calib_cov90": 1.0,
-            "calib_mae": 0.5089
+            "calib_mae": 0.5176
           },
           "6.0_to_7.5": {
             "n": 8,
-            "calib_cov90": 1.0,
-            "calib_mae": 0.7383
+            "calib_cov90": 0.875,
+            "calib_mae": 0.7231
           },
           "ge_7.5": {
             "n": 3,
             "calib_cov90": 0.6667,
-            "calib_mae": 1.4804
+            "calib_mae": 1.4702
           }
         },
         "uq_leakage_audit": {
@@ -2984,6 +2991,7 @@
             "test_r2": 0.37275
           }
         },
+        "abstention_stage": "pre_test_calibration_gate",
         "readiness_tier": "abstain_insufficient_validated_data",
         "readiness_reasons": [
           "calib_mae_not_better_than_baseline"
@@ -2994,12 +3002,12 @@
         ],
         "calibration_claim": "none_abstained",
         "excluded_from_ranking": true,
-        "calib_slope_actual": 0.4985,
+        "calib_slope_actual": 0.5101,
         "calib_tail_diagnostics": {
           "lt_6.0": {
             "n": 9,
             "calib_cov90": 0.7778,
-            "calib_mae": 1.266
+            "calib_mae": 1.2305
           },
           "6.0_to_7.5": {
             "n": 38,
@@ -3009,7 +3017,7 @@
           "ge_7.5": {
             "n": 19,
             "calib_cov90": 0.8421,
-            "calib_mae": 0.8091
+            "calib_mae": 0.8088
           }
         },
         "uq_leakage_audit": {
@@ -3376,17 +3384,17 @@
             "test_r2": 0.18369
           }
         },
+        "abstention_stage": "none",
         "readiness_tier": "experimental_not_decision_grade",
         "readiness_reasons": [
           "low_confidence_unverified_offline",
-          "small_calib_n_70_lt_100",
-          "calib_slope_out_of_range_1.3924"
+          "small_calib_n_70_lt_100"
         ],
         "unresolved_blockers": [],
         "unresolved_tail_blockers": [],
         "calibration_claim": "marginal_90_conformal_only_not_conditional",
         "excluded_from_ranking": true,
-        "calib_slope_actual": 1.3924,
+        "calib_slope_actual": 1.3408,
         "calib_tail_diagnostics": {
           "lt_6.0": {
             "n": 14,
@@ -3396,12 +3404,12 @@
           "6.0_to_7.5": {
             "n": 33,
             "calib_cov90": 0.9697,
-            "calib_mae": 0.4135
+            "calib_mae": 0.415
           },
           "ge_7.5": {
             "n": 23,
             "calib_cov90": 0.913,
-            "calib_mae": 0.7771
+            "calib_mae": 0.7068
           }
         },
         "uq_leakage_audit": {
@@ -3768,17 +3776,18 @@
             "test_r2": 0.0589
           }
         },
+        "abstention_stage": "none",
         "readiness_tier": "experimental_not_decision_grade",
         "readiness_reasons": [
           "low_confidence_unverified_offline",
           "small_calib_n_40_lt_100",
-          "calib_slope_out_of_range_0.6915"
+          "calib_slope_out_of_range_0.6304"
         ],
         "unresolved_blockers": [],
         "unresolved_tail_blockers": [],
         "calibration_claim": "marginal_90_conformal_only_not_conditional",
         "excluded_from_ranking": true,
-        "calib_slope_actual": 0.6915,
+        "calib_slope_actual": 0.6304,
         "calib_tail_diagnostics": {
           "lt_6.0": {
             "n": 1,
@@ -3788,12 +3797,12 @@
           "6.0_to_7.5": {
             "n": 8,
             "calib_cov90": 1.0,
-            "calib_mae": 0.6882
+            "calib_mae": 0.6795
           },
           "ge_7.5": {
             "n": 31,
-            "calib_cov90": 0.9677,
-            "calib_mae": 0.689
+            "calib_cov90": 0.9355,
+            "calib_mae": 0.7001
           }
         },
         "uq_leakage_audit": {

@@ -148,7 +148,7 @@ def receptor_neighbors(
     if tr_df is None or ref_fps is None or len(tr_df) == 0:
         return []
 
-    qfp = _morgan_bitvect_chiral(std["canonical_smiles"])
+    qfp = _morgan_bitvect_chiral(std["entity_id"])
     if qfp is None:
         return []
 
@@ -214,7 +214,7 @@ def shap_analysis(
     import shap
 
     try:
-        X_raw, _ = featurize_smiles_matrix_chiral([std["canonical_smiles"]])
+        X_raw, _ = featurize_smiles_matrix_chiral([std["entity_id"]])
         X_proc = prep.transform(X_raw)
     except Exception as exc:
         logger.error("Feature construction failed for v3 SHAP (%s/%s): %s", task, subtype, exc)

@@ -1685,18 +1685,20 @@ with ws_single:
 
         pending_raw = smiles_raw.strip()
         if run_profile:
-            canon_check = canonicalize(pending_raw)
-            if not canon_check:
+            std_check = _std_smiles(pending_raw)
+            if not std_check:
+                st.session_state["profiled_smiles"] = ""
+                st.session_state["quick_tour_callout"] = None
                 st.markdown(
                     '<div class="status-banner-light error">Invalid SMILES string. Please enter a chemically valid structure and click Profile Molecule.</div>',
                     unsafe_allow_html=True,
                 )
             else:
-                st.session_state["profiled_smiles"] = canon_check
+                st.session_state["profiled_smiles"] = std_check
                 st.session_state["quick_tour_callout"] = None
         elif pending_raw:
-            canon_pending = canonicalize(pending_raw)
-            if canon_pending != st.session_state["profiled_smiles"]:
+            std_pending = _std_smiles(pending_raw)
+            if std_pending != st.session_state["profiled_smiles"]:
                 st.markdown(
                     '<div class="status-banner-light">SMILES updated in input box. Click <strong>Profile Molecule</strong> to run predictions on this structure.</div>',
                     unsafe_allow_html=True,
@@ -1939,7 +1941,7 @@ with ws_single:
 
             def _build_model_table_html(preds_map: Dict[str, Any], ivs_map: Dict[str, Any], exp_flag: bool, exp_vals: Dict[str, Any], exp_label: str, exp_badge_cls: str) -> str:
                 specs = [
-                    ("Consensus (Experimental Only)", "Consensus", True),
+                    ("Consensus prediction (not decision-grade)", "Consensus", True),
                     ("Ridge (Linear Candidate)", "Ridge", False),
                     ("XGBoost (Active Where Wt > 0)", "XGBoost", False),
                     ("LightGBM (Active Where Wt > 0)", "LightGBM", False),

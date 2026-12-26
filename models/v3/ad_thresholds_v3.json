@@ -6,19 +6,19 @@
       "tanimoto_in_domain_min": 0.35,
       "calib_bands": {
         "ge_0.35": {
-          "n_calib": 735,
-          "calib_mae": 0.6009,
-          "calib_cov90": 0.9102
+          "n_calib": 738,
+          "calib_mae": 0.5912,
+          "calib_cov90": 0.9079
         },
         "ge_0.45": {
-          "n_calib": 722,
-          "calib_mae": 0.5888,
-          "calib_cov90": 0.9141
+          "n_calib": 728,
+          "calib_mae": 0.5834,
+          "calib_cov90": 0.9107
         },
         "ge_0.55": {
-          "n_calib": 648,
-          "calib_mae": 0.5848,
-          "calib_cov90": 0.9105
+          "n_calib": 684,
+          "calib_mae": 0.574,
+          "calib_cov90": 0.9108
         }
       }
     },
@@ -26,19 +26,19 @@
       "tanimoto_in_domain_min": 0.35,
       "calib_bands": {
         "ge_0.35": {
-          "n_calib": 851,
-          "calib_mae": 0.5732,
-          "calib_cov90": 0.9095
+          "n_calib": 856,
+          "calib_mae": 0.5697,
+          "calib_cov90": 0.9042
         },
         "ge_0.45": {
-          "n_calib": 836,
-          "calib_mae": 0.5676,
-          "calib_cov90": 0.9127
+          "n_calib": 844,
+          "calib_mae": 0.5638,
+          "calib_cov90": 0.9076
         },
         "ge_0.55": {
-          "n_calib": 748,
-          "calib_mae": 0.5499,
-          "calib_cov90": 0.9091
+          "n_calib": 782,
+          "calib_mae": 0.5449,
+          "calib_cov90": 0.9066
         }
       }
     },
@@ -47,18 +47,18 @@
       "calib_bands": {
         "ge_0.35": {
           "n_calib": 293,
-          "calib_mae": 0.5406,
-          "calib_cov90": 0.9215
+          "calib_mae": 0.5308,
+          "calib_cov90": 0.9078
         },
         "ge_0.45": {
-          "n_calib": 278,
-          "calib_mae": 0.5396,
-          "calib_cov90": 0.9173
+          "n_calib": 288,
+          "calib_mae": 0.5269,
+          "calib_cov90": 0.9062
         },
         "ge_0.55": {
-          "n_calib": 245,
-          "calib_mae": 0.5341,
-          "calib_cov90": 0.9184
+          "n_calib": 279,
+          "calib_mae": 0.5256,
+          "calib_cov90": 0.9104
         }
       }
     },
@@ -67,18 +67,18 @@
       "calib_bands": {
         "ge_0.35": {
           "n_calib": 737,
-          "calib_mae": 0.6047,
-          "calib_cov90": 0.9077
+          "calib_mae": 0.6081,
+          "calib_cov90": 0.905
         },
         "ge_0.45": {
-          "n_calib": 722,
-          "calib_mae": 0.6031,
-          "calib_cov90": 0.9072
+          "n_calib": 731,
+          "calib_mae": 0.6059,
+          "calib_cov90": 0.9056
         },
         "ge_0.55": {
-          "n_calib": 665,
-          "calib_mae": 0.6046,
-          "calib_cov90": 0.9023
+          "n_calib": 698,
+          "calib_mae": 0.6077,
+          "calib_cov90": 0.9011
         }
       }
     },
@@ -87,18 +87,18 @@
       "calib_bands": {
         "ge_0.35": {
           "n_calib": 47,
-          "calib_mae": 0.5157,
-          "calib_cov90": 0.9362
+          "calib_mae": 0.5095,
+          "calib_cov90": 0.9149
         },
         "ge_0.45": {
           "n_calib": 47,
-          "calib_mae": 0.5157,
-          "calib_cov90": 0.9362
+          "calib_mae": 0.5095,
+          "calib_cov90": 0.9149
         },
         "ge_0.55": {
           "n_calib": 44,
-          "calib_mae": 0.5389,
-          "calib_cov90": 0.9318
+          "calib_mae": 0.5323,
+          "calib_cov90": 0.9091
         }
       }
     },
@@ -107,18 +107,18 @@
       "calib_bands": {
         "ge_0.35": {
           "n_calib": 49,
-          "calib_mae": 0.9285,
-          "calib_cov90": 0.898
+          "calib_mae": 0.9259,
+          "calib_cov90": 0.8776
         },
         "ge_0.45": {
           "n_calib": 49,
-          "calib_mae": 0.9285,
-          "calib_cov90": 0.898
+          "calib_mae": 0.9259,
+          "calib_cov90": 0.8776
         },
         "ge_0.55": {
-          "n_calib": 44,
-          "calib_mae": 0.774,
-          "calib_cov90": 0.9545
+          "n_calib": 45,
+          "calib_mae": 0.7707,
+          "calib_cov90": 0.9333
         }
       }
     },
@@ -127,18 +127,18 @@
       "calib_bands": {
         "ge_0.35": {
           "n_calib": 34,
-          "calib_mae": 0.6566,
-          "calib_cov90": 0.9706
+          "calib_mae": 0.6583,
+          "calib_cov90": 0.9412
         },
         "ge_0.45": {
           "n_calib": 34,
-          "calib_mae": 0.6566,
-          "calib_cov90": 0.9706
+          "calib_mae": 0.6583,
+          "calib_cov90": 0.9412
         },
         "ge_0.55": {
-          "n_calib": 29,
-          "calib_mae": 0.6065,
-          "calib_cov90": 1.0
+          "n_calib": 31,
+          "calib_mae": 0.6754,
+          "calib_cov90": 0.9355
         }
       }
     },
@@ -147,18 +147,18 @@
       "calib_bands": {
         "ge_0.35": {
           "n_calib": 59,
-          "calib_mae": 0.6127,
+          "calib_mae": 0.6072,
           "calib_cov90": 0.8983
         },
         "ge_0.45": {
           "n_calib": 55,
-          "calib_mae": 0.6283,
+          "calib_mae": 0.6224,
           "calib_cov90": 0.8909
         },
         "ge_0.55": {
-          "n_calib": 46,
-          "calib_mae": 0.6601,
-          "calib_cov90": 0.8696
+          "n_calib": 47,
+          "calib_mae": 0.6511,
+          "calib_cov90": 0.8723
         }
       }
     },
@@ -167,18 +167,18 @@
       "calib_bands": {
         "ge_0.35": {
           "n_calib": 61,
-          "calib_mae": 0.5673,
+          "calib_mae": 0.5416,
           "calib_cov90": 0.9344
         },
         "ge_0.45": {
           "n_calib": 54,
-          "calib_mae": 0.5798,
+          "calib_mae": 0.5507,
           "calib_cov90": 0.9259
         },
         "ge_0.55": {
-          "n_calib": 49,
-          "calib_mae": 0.5897,
-          "calib_cov90": 0.9184
+          "n_calib": 52,
+          "calib_mae": 0.5666,
+          "calib_cov90": 0.9231
         }
       }
     },
@@ -187,18 +187,18 @@
       "calib_bands": {
         "ge_0.35": {
           "n_calib": 39,
-          "calib_mae": 0.7322,
-          "calib_cov90": 0.9487
+          "calib_mae": 0.7393,
+          "calib_cov90": 0.9231
         },
         "ge_0.45": {
-          "n_calib": 33,
-          "calib_mae": 0.6576,
-          "calib_cov90": 0.9697
+          "n_calib": 34,
+          "calib_mae": 0.653,
+          "calib_cov90": 0.9412
         },
         "ge_0.55": {
-          "n_calib": 29,
-          "calib_mae": 0.5703,
-          "calib_cov90": 1.0
+          "n_calib": 32,
+          "calib_mae": 0.6532,
+          "calib_cov90": 0.9375
         }
       }
     }

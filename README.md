@@ -57,7 +57,7 @@ All confidence intervals use **1,000-resample connected-component cluster bootst
   - `ki_only` R²: `A1 0.419`, `A2A 0.619`, `A2B 0.561`, `A3 0.497`
   - `excluding_discordant` R²: `A1 0.419`, `A2A 0.627`, `A2B 0.551`, `A3 0.481`
   - `verified_confidence_ge_6_only` R²: `A1 0.436`, `A2A 0.514`, `A2B 0.489`, `A3 0.487`
-- **Y-Randomization (`outputs/v3/y_randomization_v3.json`, `100` iterations, matched XGBoost baseline ONLY — not full consensus):** Preprocessing refitted inside every permutation. All 4 binding subtypes: `p = 0.0099`, `leakage_warning = false` (`A1: 0.425 vs -0.131`, `A2A: 0.628 vs -0.162`, `A2B: 0.588 vs -0.137`, `A3: 0.484 vs -0.133`).
+- **Y-Randomization (`outputs/v3/y_randomization_v3.json`, `100` iterations, matched XGBoost baseline ONLY — not full consensus):** Preprocessing refitted inside every permutation on `entity_id` (canonical tautomer SMILES). All 4 binding subtypes: `p = 0.0099`, `leakage_warning = false` (`A1: 0.435 vs -0.129`, `A2A: 0.633 vs -0.165`, `A2B: 0.556 vs -0.131`, `A3: 0.506 vs -0.133`).
 - **Qualitative Sanity Checks (`outputs/v3/sanity_checks_v3.json`, `11/11` passed — NOT validation):** Split membership disclosed explicitly: `DPCPX` (`train_fit`), `CCPA` (`train_calib`), `PSB-603` (`train_calib`), `BAY 60-6583` (`test`, never used for tuning), `D-Adenosine` (`train_calib`), `L-Adenosine` (`de_novo`), `Plain Aniline` (`de_novo`).
 
 ## Heuristic Modules (Non-ML / Uncalibrated)

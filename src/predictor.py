@@ -216,7 +216,7 @@ def predict(smiles: str, threshold: float = 6.0) -> Dict[str, Any]:
     split = _get_split()
     lookup_tables = _get_lookup_tables()
 
-    X_one, _ = featurize_smiles_matrix_chiral([canon])
+    X_one, _ = featurize_smiles_matrix_chiral([entity_id])
     split_status = _entity_split_status(entity_id, split)
 
     # Binding Ki/Kd experimental lookup (strictly separated from ML prediction)
@@ -242,7 +242,7 @@ def predict(smiles: str, threshold: float = 6.0) -> Dict[str, Any]:
                 decision_grade_count += 1
 
     for st in SUBTYPES:
-        ad = check_applicability_domain_v3(canon, TASK_BINDING_KI_KD, st)
+        ad = check_applicability_domain_v3(entity_id, TASK_BINDING_KI_KD, st)
         ad_by_subtype[st] = ad
         bundle = _get_bundle(TASK_BINDING_KI_KD, st)
         cmeta = (eval_cells.get(TASK_BINDING_KI_KD) or {}).get(st) or {}
@@ -378,7 +378,7 @@ def predict(smiles: str, threshold: float = 6.0) -> Dict[str, Any]:
                 }
                 continue
 
-            ad_f = check_applicability_domain_v3(canon, ftask, st)
+            ad_f = check_applicability_domain_v3(entity_id, ftask, st)
             out_f = _predict_single_bundle(bundle, X_one, ad_f["tanimoto_max"])
             dist_active_f = bool((cmeta.get("calibration") or {}).get("distance_scaling_active", False))
             cal_claim_f = cmeta.get("calibration_claim", "marginal_90_conformal_only_not_conditional")
@@ -430,6 +430,7 @@ def predict(smiles: str, threshold: float = 6.0) -> Dict[str, Any]:
         "open_blockers": open_blockers,
         "smiles": canon,
         "entity_id": entity_id,
+        "featurized_smiles": entity_id,
         "inchikey14": inchikey14,
         "endpoint_task": TASK_BINDING_KI_KD,
         "endpoint_label": ENDPOINT_TASK_LABELS[TASK_BINDING_KI_KD],
