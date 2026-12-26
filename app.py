@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -180,6 +180,11 @@ def _std_smiles_or_400(smiles: str) -> str:
     if std is None:
         raise HTTPException(status_code=400, detail="Invalid SMILES string.")
     return std["canonical_smiles"]
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def serve_favicon():
+    return Response(status_code=204)
 
 
 @app.get("/")

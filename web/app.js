@@ -875,8 +875,14 @@ function renderEfficacySafetyAdmetTab(data) {
 
   const cnsBadge = document.getElementById("cns-mpo-badge");
   const mpoScore = Number(cns.cns_mpo_score || 0);
-  cnsBadge.textContent = `CNS-MPO-like: ${fmtNum(mpoScore, 2)} / 6.0`;
-  cnsBadge.className = `badge ${mpoScore >= 4.0 ? "badge-green" : mpoScore >= 3.0 ? "badge-amber" : "badge-cyan"}`;
+  const adMapAll = data.applicability_domain_by_subtype || {};
+  const allOod = SUBTYPES.every((st) => !(adMapAll[st] && adMapAll[st].in_domain));
+  cnsBadge.textContent = allOod
+    ? `Outside AD · CNS-MPO-like: ${fmtNum(mpoScore, 2)} / 6.0`
+    : `CNS-MPO-like: ${fmtNum(mpoScore, 2)} / 6.0`;
+  cnsBadge.className = allOod
+    ? "badge badge-amber"
+    : `badge ${mpoScore >= 4.0 ? "badge-green" : mpoScore >= 3.0 ? "badge-amber" : "badge-cyan"}`;
 
   const mpoComps = cns.mpo_components || {};
   const barsHtml = Object.entries(mpoComps)
@@ -889,7 +895,12 @@ function renderEfficacySafetyAdmetTab(data) {
     })
     .join("");
 
+  const oodNotice = allOod
+    ? `<div class="muted-note" style="margin-bottom:8px; color: var(--amber);"><strong>Outside Adenosine AD across all subtypes:</strong> RDKit physicochemical heuristic only (not receptor-validated or BBB-calibrated).</div>`
+    : "";
+
   document.getElementById("cns-admet-body").innerHTML = `
+    ${oodNotice}
     <div class="kv-list">
       <div class="kv-row">
         <span class="kv-key">CNS Distribution Class</span>
@@ -1541,7 +1552,7 @@ function renderDatasetDiagnostics(data) {
   const evCells = ((data.evaluation_report_v3 || {}).cells) || {};
 
   document.getElementById("diag-assay-breakdown").textContent =
-    `Raw: ${Number(cc.sum || 0).toLocaleString()} rows -> exact conservation: ${cc.exact_match ? "YES" : "NO"} (exact=${cc.exact_raw || 0}, censored=${cc.censored_raw || 0}, quarantined=${cc.quarantined_raw || 0})`;
+    `Raw: ${Number(cc.sum || 0).toLocaleString()} rows -> exact conservation: ${cc.exact_match ? "YES" : "NO"} (exact=${Number(cc.exact_eligible_raw ?? cc.exact_raw ?? 0).toLocaleString()}, censored=${Number(cc.censored_raw || 0).toLocaleString()}, quarantined=${Number(cc.quarantined_raw || 0).toLocaleString()})`;
 
   const kpis = [
     ["Canonical Rows", Number(es.total_canonical_rows || 0).toLocaleString()],

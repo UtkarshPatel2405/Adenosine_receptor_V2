@@ -5,7 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
-  <title>Adenosine Receptor Profiler | Multi-Target Conformal pKi Platform</title>
+  <title>Adenosine Receptor Profiler | v3 Research &amp; Marginal-Interval Platform</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f172a'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Arial' font-size='16' font-weight='700' fill='%2338bdf8'%3EAR%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/styles.css">
   <script defer src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
   <script defer src="https://3Dmol.org/build/3Dmol-min.js"></script>
@@ -75,8 +76,9 @@
               9.0+</strong> is very potent (nanomolar drug range).</li>
           <li><strong>Does it hit only the right lock?</strong> The <em>Potency &amp; Selectivity</em> tab shows whether
             a molecule prefers one receptor (selective, fewer side effects) or hits all four at once.</li>
-          <li><strong>Is it safe and brain-penetrant?</strong> The <em>ADMET &amp; Safety</em> tab checks whether the
-            molecule can cross into the brain and flags potential heart rate (A1) or mast-cell (A3) risks.</li>
+          <li><strong>Is it safe and brain-penetrant?</strong> The <em>ADMET &amp; Safety</em> tab shows
+            <strong>rule-based heuristics (not validated toxicity or BBB models)</strong> that flag potential A1 cardiac
+            or A3 mast-cell alerts for agonist verification.</li>
         </ul>
       </div>
       <div class="card" style="margin-bottom:0; background: var(--surface-deep);">
@@ -591,37 +593,35 @@
       <div id="bench-content" class="hidden">
         <div class="kpi-grid" id="bench-kpi-grid"></div>
 
-        <div class="two-col-grid">
-          <div class="card">
-            <div class="card-header">
-              <h2 class="card-title">Primary Binding Ki/Kd Holdout Metrics (Global Connected-Component Split)</h2>
-            </div>
-            <div class="table-wrap">
-              <table class="data-table" id="bench-subtype-table">
-                <thead>
-                  <tr>
-                    <th>Subtype</th>
-                    <th>Test N</th>
-                    <th>Consensus R2 (95% CI)</th>
-                    <th>Spearman</th>
-                    <th>MAE</th>
-                    <th>5-NN R2</th>
-                    <th>Paired dR2 (p)</th>
-                    <th>Marg. 90% Cov (Width)</th>
-                    <th>Status / Claim</th>
-                  </tr>
-                </thead>
-                <tbody></tbody>
-              </table>
-            </div>
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Primary Binding Ki/Kd Holdout Metrics (Global Connected-Component Split)</h2>
           </div>
+          <div class="table-wrap">
+            <table class="data-table" id="bench-subtype-table">
+              <thead>
+                <tr>
+                  <th>Subtype</th>
+                  <th>Test N</th>
+                  <th>Consensus R2 (95% CI)</th>
+                  <th>Spearman</th>
+                  <th>MAE</th>
+                  <th>5-NN R2</th>
+                  <th>Paired dR2 (p)</th>
+                  <th>Marg. 90% Cov (Width)</th>
+                  <th>Status / Claim</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
 
-          <div class="card">
-            <div class="card-header">
-              <h2 class="card-title">Consensus vs 5-NN Chiral Tanimoto R2</h2>
-            </div>
-            <div id="bench-r2-bar-chart" class="chart-box-md"></div>
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Consensus vs 5-NN Chiral Tanimoto R2</h2>
           </div>
+          <div id="bench-r2-bar-chart" class="chart-box-md"></div>
         </div>
 
         <div class="card">

@@ -28,7 +28,7 @@ from src.presets import PRESETS, RECEPTOR_STRUCT_DB
 from src.provenance import provenance_payload
 
 st.set_page_config(
-    page_title="Adenosine Receptor Profiler | Multi-Target Conformal pKi Platform",
+    page_title="Adenosine Receptor Profiler | v3 Research & Marginal-Interval Platform",
     page_icon="🧬",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -68,10 +68,10 @@ HELP_PKI = (
     "pKi = -log10(Ki in Molar). Values >= 6.0 (< 1 uM) indicate active binding; "
     "7.0 = 100 nM (strong); 8.0+ = <= 10 nM (high-potency drug range)."
 )
-HELP_MAPIE = (
-    "Marginal 90% conformal/empirical intervals (alpha = 0.10). "
-    "0/12 cells are decision-grade: tail under-coverage remains on A1 >=7.5, A2B <6.0, and A3 <6.0; "
-    "A2A/A2B/A3 use 2-DOF empirical recalibration (not finite-sample conformal)."
+HELP_INTERVALS = (
+    "Marginal 90% intervals (alpha = 0.10; 0/12 cells are decision-grade). "
+    "Tail under-coverage remains on A1 >=7.5 (81.7%), A2B <6.0 (84.4%), and A3 <6.0 (78.9%). "
+    "A2A/A2B/A3 use 2-DOF empirical recalibration (empirical_calibration_only, not finite-sample conformal)."
 )
 HELP_AD = (
     "Per-subtype, per-task Applicability Domain measured by maximum chiral Morgan Tanimoto similarity "
@@ -88,19 +88,18 @@ QUICK_TOUR_EXAMPLES = {
         "preset": "Caffeine",
         "smiles": "Cn1cnc2c1c(=O)n(C)c(=O)n2C",
         "callout": (
-            "Notice how Caffeine shows balanced micromolar affinity across all four subtypes "
-            "(~4.9-5.3 pKi), keeping its selectivity polygon broad rather than spiked. "
-            "Check ADMET & Safety to see its high Pfizer CNS-MPO brain-penetration score and PDE cross-reactivity alert."
+            "Caffeine shows predicted pKi ~5.0-6.0 across all four subtypes (below the 6.0 active cutoff; "
+            "A1/A3 Outside AD). Check ADMET & Safety to see its heuristic CNS-MPO-like score and PDE SMARTS alert."
         ),
     },
     "regadenoson": {
-        "button": "A2A Selective Agonist",
+        "button": "Regadenoson (Limitation Example)",
         "preset": "Regadenoson (Lexiscan)",
         "smiles": "CNC(=O)c1cnn(-c2nc(N)c3ncn([C@@H]4O[C@H](CO)[C@@H](O)[C@H]4O)c3n2)c1",
         "callout": (
-            "Notice the sharp A2A spike on the Selectivity Polygon (~7.4+ pKi, Primary Hit) "
-            "driven by its adenosine ribose-like core engaging Asn6.55/Trp6.48 motifs. "
-            "In ADMET, its high TPSA and H-bond donors give a lower CNS-MPO score, keeping the drug peripheral."
+            "Limitation example: Regadenoson is a clinical A2A-selective agonist, yet v3 predicts A1 (~7.29) "
+            "above A2A (~6.32) with overlapping 90% intervals. This illustrates why 0/12 cells are decision-grade "
+            "and why experimental assay confirmation is required."
         ),
     },
     "ibuprofen": {
@@ -108,9 +107,8 @@ QUICK_TOUR_EXAMPLES = {
         "preset": "Custom SMILES Input",
         "smiles": "CC(C)Cc1ccc(C(C)C(=O)O)cc1",
         "callout": (
-            "Ibuprofen has a low Morgan ECFP4 Tanimoto similarity (~0.25) to adenosine scaffolds, "
-            "triggering the Borderline/Outside AD pill and wider 90% MAPIE uncertainty bounds. "
-            "All four subtypes remain Inactive (< 6.0 pKi), demonstrating safe handling of non-purine scaffolds."
+            "Ibuprofen has low chiral Morgan Tanimoto similarity (0.22-0.25) to adenosine scaffolds, "
+            "triggering Outside AD across all four subtypes and Inactive (< 6.0 pKi). Safety returns Unknown (Out of Domain)."
         ),
     },
 }
@@ -1259,7 +1257,7 @@ def _apply_quick_tour(tour_key: str) -> None:
 _GUIDE_SECTIONS = [
     "Quickstart & Workflow",
     "Potency & Selectivity Triage",
-    "Confidence (AD & MAPIE) & SHAP",
+    "Confidence (AD & Intervals) & SHAP",
     "3D Conformers & Receptor PDBs",
     "ADMET & Off-Target Safety",
     "Batch Specs & Model Card",
@@ -1302,7 +1300,7 @@ def _open_guide_modal() -> None:
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><polygon points="12,3 21,12 12,21 3,12" stroke="#0284C7" stroke-width="2" fill="#E0F2FE"/><circle cx="12" cy="12" r="2.5" fill="#0369A1"/></svg>
                       <span>2. Triage &amp; Validate</span>
                     </div>
-                    <div class="guide-step-body">Check potency (<code>pKi &ge; 6.0</code>), inspect subtype selectivity on the 4-axis radar, verify <code>Inside AD</code>, and confirm narrow 90% MAPIE bounds.</div>
+                    <div class="guide-step-body">Check potency (<code>pKi &ge; 6.0</code>), inspect subtype selectivity on the 4-axis radar, verify per-subtype <code>Inside AD</code>, and inspect marginal/empirical 90% intervals (0/12 cells are decision-grade).</div>
                   </div>
                   <div class="guide-arrow" aria-hidden="true">&#8594;</div>
                   <div class="guide-step-card">
@@ -1412,11 +1410,11 @@ def _open_guide_modal() -> None:
                 unsafe_allow_html=True,
             )
 
-        elif active_sec == "Confidence (AD & MAPIE) & SHAP":
+        elif active_sec == "Confidence (AD & Intervals) & SHAP":
             st.markdown(
                 """
-                <h3 class="guide-pane-h3">Applicability Domain, Conformal Bounds &amp; Explainability</h3>
-                <p class="guide-prose">QSAR models interpolate reliably inside known medicinal chemistry neighborhoods but degrade sharply on unfamiliar ring skeletons. Two independent reliability layers guard every prediction against blind extrapolation.</p>
+                <h3 class="guide-pane-h3">Applicability Domain, Marginal/Empirical Intervals &amp; Explainability</h3>
+                <p class="guide-prose">v3 is an <strong>honest development benchmark (0/12 decision-grade cells)</strong>, not a validated finite-sample conformal predictor. Per-subtype applicability domain and interval calibration tags guard against over-interpreting predictions.</p>
 
                 <table class="guide-table">
                   <thead>
@@ -1428,21 +1426,21 @@ def _open_guide_modal() -> None:
                   </thead>
                   <tbody>
                     <tr>
-                      <td><span class="triage-pill triage-go">High Confidence</span></td>
-                      <td><code>Inside AD</code> badge + narrow 90% MAPIE interval (<code>&lt; 1.0 log unit</code> width)</td>
-                      <td>Well-sampled SAR neighborhood; safe to prioritize for synthesis or primary screening.</td>
+                      <td><span class="triage-pill triage-opt">In-AD Research Triage</span></td>
+                      <td>Per-subtype <code>Inside AD</code> badge + inspect whether interval is <code>Marginal only</code> (A1, tail &ge;7.5: 81.7%) or <code>Empirical only</code> (A2A/A2B/A3, not conformal-valid)</td>
+                      <td>Exploratory hypothesis only; verify experimentally before synthesis or screening decisions.</td>
                     </tr>
                     <tr>
-                      <td><span class="triage-pill triage-drop">Novelty Warning</span></td>
-                      <td><code>Outside AD</code> pill or wide 90% MAPIE interval (<code>&gt; 1.5 log units</code> width)</td>
-                      <td>Out-of-distribution scaffold hop; treat predicted <code>pKi</code> strictly as a directional hypothesis.</td>
+                      <td><span class="triage-pill triage-drop">Novelty / Blocker Warning</span></td>
+                      <td><code>Outside AD</code> pill, overlapping 90% intervals, or wide interval span</td>
+                      <td>Out-of-distribution or statistically unseparated; do not treat point predictions as selective or low-risk.</td>
                     </tr>
                   </tbody>
                 </table>
 
                 <h4 class="guide-pane-h4">Interpreting TreeSHAP &amp; Nearest Analogs</h4>
-                <p class="guide-prose"><strong>TreeSHAP</strong> measures how specific substructural fingerprints and physicochemical descriptors shift the prediction <em>up</em> (positive driver) or <em>down</em> (negative driver) relative to the dataset baseline. It is an additive statistical attribution tool rather than a physics-based binding free-energy calculation.</p>
-                <div class="guide-callout"><strong>How to Act:</strong> Whenever a candidate triggers <code>Outside AD</code> or a wide MAPIE interval, open the <strong>Nearest Experimental Analogs</strong> panel in the <em>AI Explainability &amp; Provenance</em> tab and verify whether its closest Tanimoto neighbors in ChEMBL/GPCRdb actually carry the predicted potency before ordering assays.</div>
+                <p class="guide-prose"><strong>TreeSHAP</strong> explains the highest-weight active tree model (XGBoost or LightGBM, not the Ridge component). It is an additive statistical attribution tool rather than a physics-based binding free-energy calculation.</p>
+                <div class="guide-callout"><strong>How to Act:</strong> Whenever a candidate triggers <code>Outside AD</code> or overlapping intervals, open the <strong>Nearest Training Analogs</strong> panel in the <em>Explainability &amp; Provenance</em> tab and verify whether closest chiral-Morgan neighbors in <code>train_fit</code> carry comparable measured potency.</div>
                 """,
                 unsafe_allow_html=True,
             )
@@ -1480,7 +1478,8 @@ def _open_guide_modal() -> None:
         elif active_sec == "ADMET & Off-Target Safety":
             st.markdown(
                 """
-                <h3 class="guide-pane-h3">Safety Liabilities &amp; Physicochemical Filtering</h3>
+                <h3 class="guide-pane-h3">Safety Liabilities &amp; Physicochemical Filtering (Rule-Based Heuristics)</h3>
+                <p class="guide-prose"><strong>Heuristic caveat:</strong> CNS-MPO-like, Clark LogBB, A1 cardiac, and A3 mast-cell flags below are deterministic formulas or binding-pKi thresholds, <strong>not validated toxicity, BBB, or functional efficacy models</strong>. Binding pKi alone does not prove agonism or clinical toxicity.</p>
                 <table class="guide-table">
                   <thead>
                     <tr>
@@ -1552,11 +1551,11 @@ def _open_guide_modal() -> None:
                   </div>
                   <div class="model-card-item">
                     <div class="model-card-k">Algorithms &amp; Uncertainty</div>
-                    <div class="model-card-v">Per-subtype GBDT ensembles (XGBoost, LightGBM, Random Forest) + 5-fold MAPIE Jackknife+ Conformal Prediction + TreeSHAP</div>
+                    <div class="model-card-v">Active candidate families: Ridge, XGBoost, LightGBM (Random Forest weight = 0.0 on all binding subtypes). Intervals are marginal/empirical 90% only (0/12 decision-grade; A2A/A2B/A3 empirical_calibration_only, A1 tail &ge;7.5: 81.7%). Functional EC50/IC50 are direction unverified and excluded from ranking (5/8 abstained).</div>
                   </div>
                   <div class="model-card-item">
                     <div class="model-card-k">Validation Strategy</div>
-                    <div class="model-card-v">Zero-overlap Bemis-Murcko scaffold-split evaluation preventing congeneric analog leakage across splits</div>
+                    <div class="model-card-v">Global connected-component split uniting tautomer-canonicalized InChIKey14 and Murcko scaffolds (0 overlap verified across 6 identity keys); 1,000x cluster bootstrap CIs and paired comparison vs 5-NN baseline (A2B inconclusive, p=0.197).</div>
                   </div>
                   <div class="model-card-item">
                     <div class="model-card-k">Research Use Disclaimer</div>
@@ -1577,7 +1576,7 @@ with hdr_c1:
             <div class="brand-mark">AR</div>
             <div>
               <h1 class="brand-title">Adenosine Receptor Profiler</h1>
-              <p class="brand-subtitle">Multi-Target Human A1, A2A, A2B, and A3 Conformal Affinity &amp; Selectivity Platform</p>
+              <p class="brand-subtitle">v3 Pure-Modality Research Platform (Human A1, A2A, A2B, A3 &middot; 0/12 Decision-Grade)</p>
             </div>
           </div>
           <span class="status-pill-light">Engine Online</span>
@@ -1766,18 +1765,27 @@ with ws_single:
             )
             st.subheader(
                 "Multi-Target Equilibrium Binding Profile (Experimental Only)",
-                help=f"{HELP_PKI}  |  {HELP_MAPIE}",
+                help=f"{HELP_PKI}  |  {HELP_INTERVALS}",
             )
+            b_cells = data.get("binding_cells") or {}
+            ad_map_cards = data.get("applicability_domain_by_subtype") or {}
             cards_html = []
             for st_name in SUBTYPES:
                 is_best = data.get("best_target") == st_name
                 is_hit = st_name in hits_set
-                low_b, high_b, w_b = _extract_interval_bounds(ivs_cons.get(st_name), float(cons.get(st_name, 0.0)))
+                iv_obj = ivs_cons.get(st_name) or {}
+                b_cell = b_cells.get(st_name) or {}
+                ad_st = ad_map_cards.get(st_name) or {}
+                low_b, high_b, w_b = _extract_interval_bounds(iv_obj, float(cons.get(st_name, 0.0)))
                 ki_disp = _extract_ki_display(ki_map.get(st_name))
+                claim_lbl = "Empirical 90% CI" if "empirical" in str(b_cell.get("calibration_claim", "")) else "Marginal 90% CI"
+                dist_lbl = "Active" if b_cell.get("distance_scaling_active") else "Off"
                 if is_best and is_hit:
                     badge_html = '<span class="badge badge-sky">Primary Hit</span>'
                 elif is_hit:
                     badge_html = '<span class="badge badge-emerald">Active Hit</span>'
+                elif not ad_st.get("in_domain", True):
+                    badge_html = '<span class="badge badge-amber">Outside AD</span>'
                 else:
                     badge_html = '<span class="badge badge-muted">Inactive</span>'
 
@@ -1792,7 +1800,8 @@ with ws_single:
                     f'<div class="subtype-card-top"><span class="subtype-name">Human {st_name}</span>{badge_html}</div>'
                     f'<div class="subtype-pki">{_fmt_num(cons.get(st_name), 2)}</div>'
                     f'<div class="subtype-ki">Est. Ki: {_esc(ki_disp)}</div>'
-                    f'<div class="subtype-ci">90% MAPIE CI: [{_fmt_num(low_b, 2)}, {_fmt_num(high_b, 2)}] (w={_fmt_num(w_b, 2)})</div>'
+                    f'<div class="subtype-ci">{claim_lbl}: [{_fmt_num(low_b, 2)}, {_fmt_num(high_b, 2)}] (w={_fmt_num(w_b, 2)})</div>'
+                    f'<div class="subtype-ci">Sim: {_fmt_num(ad_st.get("tanimoto_max"), 3)} | Dist scale: {dist_lbl}</div>'
                     f'<div class="subtype-footer">{footer_badge}</div>'
                     f"</div>"
                 )
@@ -2301,7 +2310,16 @@ with ws_single:
             ad_c1, ad_c2 = st.columns(2, gap="large")
             with ad_c1:
                 mpo_score = float(cns.get("cns_mpo_score") or 0.0)
-                mpo_cls = "badge-emerald" if mpo_score >= 4.0 else "badge-amber" if mpo_score >= 3.0 else "badge-sky"
+                ad_map_eff = data.get("applicability_domain_by_subtype") or {}
+                all_ood_eff = all(not bool((ad_map_eff.get(s) or {}).get("in_domain")) for s in SUBTYPES)
+                if all_ood_eff:
+                    mpo_cls = "badge-amber"
+                    mpo_lbl = f"Outside AD &middot; CNS-MPO-like: {_fmt_num(mpo_score, 2)} / 6.0"
+                    ood_cns_note = '<div class="muted-note" style="margin-bottom:8px; color:#B45309;"><strong>Outside Adenosine AD across all subtypes:</strong> RDKit physicochemical heuristic only (not receptor-validated or BBB-calibrated).</div>'
+                else:
+                    mpo_cls = "badge-emerald" if mpo_score >= 4.0 else "badge-amber" if mpo_score >= 3.0 else "badge-sky"
+                    mpo_lbl = f"CNS-MPO-like: {_fmt_num(mpo_score, 2)} / 6.0"
+                    ood_cns_note = ""
                 mpo_comps = cns.get("mpo_components") or {}
                 bars_html = "".join(
                     f'<div class="mpo-bar-item"><div class="mpo-bar-head"><span>{_esc(k)}</span><span class="mono">{_fmt_num(v, 2)}</span></div>'
@@ -2314,8 +2332,9 @@ with ws_single:
                     <div class="sci-card">
                       <div class="sci-card-header">
                         <h2 class="sci-card-title">CNS-MPO-like (0-6, RDKit/SMARTS) &amp; Clark Empirical LogBB</h2>
-                        <span class="badge {mpo_cls}">CNS-MPO-like: {_fmt_num(mpo_score, 2)} / 6.0</span>
+                        <span class="badge {mpo_cls}">{mpo_lbl}</span>
                       </div>
+                      {ood_cns_note}
                       <div class="kv-list">
                         <div class="kv-row"><span class="kv-key">CNS Distribution Class</span><span class="kv-val">{_esc(cns.get("cns_class", "N/A"))}</span></div>
                         <div class="kv-row"><span class="kv-key">Clark Empirical LogBB</span><span class="kv-val mono">{_fmt_num(cns.get("log_bb"), 2)} ({_esc(cns.get("bbb_status", "N/A"))})</span></div>
