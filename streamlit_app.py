@@ -1232,14 +1232,17 @@ def _inject_light_css() -> None:
 _inject_light_css()
 
 if "profiled_smiles" not in st.session_state:
-    first_preset_key = next(iter(PRESETS.keys()))
-    st.session_state["profiled_smiles"] = PRESETS[first_preset_key]["smiles"]
-if "preset_select_widget" not in st.session_state:
-    st.session_state["preset_select_widget"] = next(iter(PRESETS.keys()))
+    st.session_state["profiled_smiles"] = ""
 if "smiles_input_widget" not in st.session_state:
-    st.session_state["smiles_input_widget"] = st.session_state["profiled_smiles"]
-if "quick_tour_callout" not in st.session_state:
-    st.session_state["quick_tour_callout"] = None
+    st.session_state["smiles_input_widget"] = ""
+if "profile_error" not in st.session_state:
+    st.session_state["profile_error"] = None
+if "pending_tour_callout" not in st.session_state:
+    st.session_state["pending_tour_callout"] = None
+if "pending_tour_smiles" not in st.session_state:
+    st.session_state["pending_tour_smiles"] = None
+if "active_tour_callout" not in st.session_state:
+    st.session_state["active_tour_callout"] = None
 if "batch_text" not in st.session_state:
     st.session_state["batch_text"] = ""
 if "batch_results" not in st.session_state:
@@ -1253,10 +1256,12 @@ def _std_smiles(raw: Optional[str]) -> Optional[str]:
 
 def _apply_quick_tour(tour_key: str) -> None:
     cfg = QUICK_TOUR_EXAMPLES[tour_key]
-    st.session_state["preset_select_widget"] = cfg["preset"]
     st.session_state["smiles_input_widget"] = cfg["smiles"]
-    st.session_state["profiled_smiles"] = _std_smiles(cfg["smiles"]) or cfg["smiles"]
-    st.session_state["quick_tour_callout"] = cfg["callout"]
+    st.session_state["profiled_smiles"] = ""
+    st.session_state["profile_error"] = None
+    st.session_state["pending_tour_callout"] = cfg["callout"]
+    st.session_state["pending_tour_smiles"] = cfg["smiles"]
+    st.session_state["active_tour_callout"] = None
 
 
 _GUIDE_SECTIONS = [
@@ -1625,12 +1630,6 @@ with qt_3:
         args=("ibuprofen",),
     )
 
-if st.session_state.get("quick_tour_callout"):
-    st.markdown(
-        f'<div class="tour-callout"><strong>Quick Tour Note:</strong> {_esc(st.session_state["quick_tour_callout"])}</div>',
-        unsafe_allow_html=True,
-    )
-
 ws_single, ws_batch, ws_bench = st.tabs([
     "Single Molecule Profiler",
     "Batch Virtual Screening",
@@ -1638,73 +1637,37 @@ ws_single, ws_batch, ws_bench = st.tabs([
 ])
 
 with ws_single:
-    preset_options = ["Custom SMILES Input"] + list(PRESETS.keys())
-
-    def _on_preset_change() -> None:
-        sel = st.session_state["preset_select_widget"]
-        if sel != "Custom SMILES Input" and sel in PRESETS:
-            st.session_state["smiles_input_widget"] = PRESETS[sel]["smiles"]
-
-    def _on_smiles_change() -> None:
-        raw_val = st.session_state["smiles_input_widget"].strip()
-        canon_typed = canonicalize(raw_val) if raw_val else None
-        matched_preset = "Custom SMILES Input"
-        for k, v in PRESETS.items():
-            if v["smiles"] == raw_val or (canon_typed is not None and canonicalize(v["smiles"]) == canon_typed):
-                matched_preset = k
-                break
-        st.session_state["preset_select_widget"] = matched_preset
-
-    cur_preset_sel = st.session_state.get("preset_select_widget", "Custom SMILES Input")
-    preset_tooltip = (
-        PRESETS[cur_preset_sel]["name"]
-        if cur_preset_sel in PRESETS
-        else "Choose one of 12 curated reference adenosine ligands or type a custom SMILES string."
-    )
-
     threshold = 6.0
     hero_left, hero_right = st.columns([1.4, 1.0], gap="large")
 
     with hero_left:
-        st.selectbox(
-            "Reference Ligand Preset",
-            options=preset_options,
-            format_func=lambda k: PRESETS[k].get("label", PRESETS[k]["name"]) if k in PRESETS else k,
-            help=preset_tooltip,
-            key="preset_select_widget",
-            on_change=_on_preset_change,
-        )
-        smiles_raw = st.text_input(
-            "Canonical or Isomeric SMILES",
-            key="smiles_input_widget",
-            on_change=_on_smiles_change,
-            help="Paste any valid SMILES string; salts are stripped and structures canonicalized automatically by RDKit.",
-            placeholder="Enter SMILES string and click Profile Molecule...",
-        )
-        run_profile = st.button("Profile Molecule", type="primary", width="stretch")
+        with st.form("single_profile_form", clear_on_submit=False, enter_to_submit=False):
+            smiles_raw = st.text_input(
+                "Canonical or Isomeric SMILES",
+                key="smiles_input_widget",
+                help="Paste any valid SMILES string; salts are stripped and structures canonicalized automatically by RDKit.",
+                placeholder="Enter SMILES string and click Profile Molecule...",
+            )
+            run_profile = st.form_submit_button("Profile Molecule", type="primary", width="stretch")
 
-        pending_raw = smiles_raw.strip()
         if run_profile:
-            std_check = _std_smiles(pending_raw)
+            pending_raw = smiles_raw.strip()
+            std_check = _std_smiles(pending_raw) if pending_raw else None
             if not std_check:
                 st.session_state["profiled_smiles"] = ""
-                st.session_state["quick_tour_callout"] = None
-                st.markdown(
-                    '<div class="status-banner-light error">Invalid SMILES string. Please enter a chemically valid structure and click Profile Molecule.</div>',
-                    unsafe_allow_html=True,
+                st.session_state["active_tour_callout"] = None
+                st.session_state["profile_error"] = (
+                    "Invalid SMILES string. Please enter a chemically valid structure and click Profile Molecule."
                 )
             else:
                 st.session_state["profiled_smiles"] = std_check
-                st.session_state["quick_tour_callout"] = None
-        elif pending_raw:
-            std_pending = _std_smiles(pending_raw)
-            if std_pending != st.session_state["profiled_smiles"]:
-                st.markdown(
-                    '<div class="status-banner-light">SMILES updated in input box. Click <strong>Profile Molecule</strong> to run predictions on this structure.</div>',
-                    unsafe_allow_html=True,
-                )
+                st.session_state["profile_error"] = None
+                if pending_raw == st.session_state.get("pending_tour_smiles"):
+                    st.session_state["active_tour_callout"] = st.session_state.get("pending_tour_callout")
+                else:
+                    st.session_state["active_tour_callout"] = None
 
-    target_smiles = _std_smiles(st.session_state["profiled_smiles"])
+    target_smiles = _std_smiles(st.session_state["profiled_smiles"]) if st.session_state.get("profiled_smiles") else None
     data: Optional[Dict[str, Any]] = None
     if target_smiles:
         data = _cached_predict_bundle(target_smiles, threshold)
@@ -1729,16 +1692,32 @@ with ws_single:
             )
         else:
             st.markdown(
-                '<div class="svg-stage-light"><span class="muted-note">Enter a valid SMILES to preview 2D structure.</span></div>',
+                '<div class="svg-stage-light"><span class="muted-note">Click Profile Molecule to run predictions and preview the 2D structure.</span></div>',
                 unsafe_allow_html=True,
             )
 
     if data is None:
-        st.markdown(
-            '<div class="status-banner-light error">Invalid SMILES string. Please enter a chemically valid structure or choose a preset.</div>',
-            unsafe_allow_html=True,
-        )
+        if st.session_state.get("profile_error"):
+            st.markdown(
+                f'<div class="status-banner-light error">{_esc(st.session_state["profile_error"])}</div>',
+                unsafe_allow_html=True,
+            )
+        elif st.session_state.get("smiles_input_widget", "").strip():
+            st.markdown(
+                '<div class="status-banner-light">SMILES loaded in input box. Click <strong>Profile Molecule</strong> to run predictions.</div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            st.markdown(
+                '<div class="status-banner-light">Enter a SMILES string or click an example above, then click <strong>Profile Molecule</strong> to run predictions.</div>',
+                unsafe_allow_html=True,
+            )
     else:
+        if st.session_state.get("active_tour_callout"):
+            st.markdown(
+                f'<div class="tour-callout"><strong>Quick Tour Note:</strong> {_esc(st.session_state["active_tour_callout"])}</div>',
+                unsafe_allow_html=True,
+            )
         preds = data.get("predictions", {})
         cons = preds.get("Consensus", {})
         db_val = data.get("db_value") or {}

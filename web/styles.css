@@ -275,9 +275,33 @@ body {
   color: var(--text-secondary);
 }
 
+.example-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.example-strip-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.example-strip-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .control-grid {
   display: grid;
-  grid-template-columns: minmax(270px, 1.15fr) 2.2fr auto;
+  grid-template-columns: 1fr auto;
   gap: 18px;
   align-items: end;
 }

@@ -159,33 +159,17 @@ async function initPlatform() {
     state.receptors = presetPayload.receptors || {};
     state.catalog = presetPayload.catalog || [];
 
-    populatePresetsDropdown();
     renderGpcrCatalogTable();
 
-    const presetKeys = Object.keys(state.presets);
-    if (presetKeys.length > 0) {
-      const firstKey = presetKeys[0];
-      const select = document.getElementById("preset-select");
-      const input = document.getElementById("smiles-input");
-      select.value = firstKey;
-      input.value = state.presets[firstKey].smiles;
-      runSinglePrediction();
-    }
+    setBanner(
+      document.getElementById("single-status-bar"),
+      "Enter a SMILES string or choose an example above, then click Profile Molecule.",
+      "info"
+    );
   } catch (err) {
     statusPill.textContent = "API Offline";
     statusPill.classList.add("err");
     setBanner(document.getElementById("single-status-bar"), `Backend connection failed: ${err.message}`, "error");
-  }
-}
-
-function populatePresetsDropdown() {
-  const select = document.getElementById("preset-select");
-  select.innerHTML = `<option value="__custom__">Custom SMILES Input</option>`;
-  for (const [key, entry] of Object.entries(state.presets)) {
-    const opt = document.createElement("option");
-    opt.value = key;
-    opt.textContent = entry.name || key;
-    select.appendChild(opt);
   }
 }
 
@@ -252,23 +236,27 @@ function switchSubtab(name) {
 
 
 function bindSingleWorkspaceEvents() {
-  const presetSelect = document.getElementById("preset-select");
   const smilesInput = document.getElementById("smiles-input");
+  const profileBtn = document.getElementById("btn-profile-molecule");
   const thresholdSlider = document.getElementById("threshold-slider");
   const thresholdValue = document.getElementById("threshold-value");
   const form = document.getElementById("single-predict-form");
+  const statusBar = document.getElementById("single-status-bar");
 
-  presetSelect.addEventListener("change", () => {
-    const val = presetSelect.value;
-    if (val !== "__custom__" && state.presets[val]) {
-      smilesInput.value = state.presets[val].smiles;
-    }
+  document.querySelectorAll(".example-pill-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      smilesInput.value = btn.dataset.exampleSmiles || "";
+      state.currentPrediction = null;
+      document.getElementById("single-results-shell").classList.add("hidden");
+      document.getElementById("db-lookup-banner").classList.add("hidden");
+      setBanner(statusBar, "Example loaded. Click Profile Molecule to run predictions.", "info");
+    });
   });
 
-  smilesInput.addEventListener("input", () => {
-    const cur = smilesInput.value.trim();
-    const matchedKey = Object.keys(state.presets).find((k) => state.presets[k].smiles === cur);
-    presetSelect.value = matchedKey || "__custom__";
+  smilesInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+    }
   });
 
   if (thresholdSlider && thresholdValue) {
@@ -279,6 +267,9 @@ function bindSingleWorkspaceEvents() {
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
+  });
+
+  profileBtn.addEventListener("click", () => {
     runSinglePrediction();
   });
 
@@ -1385,10 +1376,16 @@ function renderBatchTable() {
   tbody.querySelectorAll("[data-profile-smiles]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const smi = btn.dataset.profileSmiles;
-      document.getElementById("preset-select").value = "__custom__";
       document.getElementById("smiles-input").value = smi;
+      state.currentPrediction = null;
+      document.getElementById("single-results-shell").classList.add("hidden");
+      document.getElementById("db-lookup-banner").classList.add("hidden");
+      setBanner(
+        document.getElementById("single-status-bar"),
+        "SMILES loaded from batch screening. Click Profile Molecule to run predictions.",
+        "info"
+      );
       switchWorkspace("single");
-      runSinglePrediction();
     });
   });
 }

@@ -110,14 +110,18 @@
   <main id="main-content" class="app-main">
     <section id="ws-single" class="workspace-panel active" role="tabpanel" aria-labelledby="tab-btn-single">
       <div class="card control-bar">
-        <form id="single-predict-form" class="control-grid" novalidate>
-          <div class="field-group">
-            <label for="preset-select" class="field-label" id="preset-label-tooltip">Reference Ligand Preset</label>
-            <select id="preset-select" class="input-control" title="Select a reference drug or enter a custom SMILES">
-              <option value="__custom__">Custom SMILES Input</option>
-            </select>
+        <div class="example-strip" aria-label="Example molecules">
+          <span class="example-strip-label">Quick Tour: Try an Example</span>
+          <div class="example-strip-btns">
+            <button type="button" class="btn btn-secondary btn-sm example-pill-btn"
+              data-example-smiles="Cn1cnc2c1c(=O)n(C)c(=O)n2C">Caffeine (Pan-Antagonist)</button>
+            <button type="button" class="btn btn-secondary btn-sm example-pill-btn"
+              data-example-smiles="CNC(=O)c1cnn(-c2nc(N)c3ncn([C@@H]4O[C@H](CO)[C@@H](O)[C@H]4O)c3n2)c1">Regadenoson (Limitation Example)</button>
+            <button type="button" class="btn btn-secondary btn-sm example-pill-btn"
+              data-example-smiles="CC(C)Cc1ccc(C(C)C(=O)O)cc1">Out-of-Domain Test</button>
           </div>
-
+        </div>
+        <form id="single-predict-form" class="control-grid" novalidate>
           <div class="field-group field-smiles">
             <label for="smiles-input" class="field-label">Canonical or Isomeric SMILES</label>
             <input type="text" id="smiles-input" class="input-control mono"
@@ -126,7 +130,7 @@
           </div>
 
           <div class="field-group field-action">
-            <button type="submit" id="btn-profile-molecule" class="btn btn-primary">
+            <button type="button" id="btn-profile-molecule" class="btn btn-primary">
               <span class="btn-label">Profile Molecule</span>
             </button>
           </div>

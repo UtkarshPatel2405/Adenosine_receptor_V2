@@ -49,6 +49,28 @@ class TestWebStaticAssets:
         resp = serve_index()
         assert Path(resp.path).name == "index.html"
 
+    def test_no_preset_dropdown_or_auto_predict_on_load(self):
+        web_dir = Path(ROOT_DIR) / "web"
+        html = (web_dir / "index.html").read_text(encoding="utf-8")
+        js = (web_dir / "app.js").read_text(encoding="utf-8")
+        st_code = (Path(ROOT_DIR) / "streamlit_app.py").read_text(encoding="utf-8")
+
+        assert "preset-select" not in html
+        assert 'type="button" id="btn-profile-molecule"' in html
+        assert "example-pill-btn" in html
+
+        init_block = js.split("async function initPlatform()", 1)[1].split("function bindWorkspaceNavigation()", 1)[0]
+        assert "runSinglePrediction()" not in init_block
+        assert "preset-select" not in js
+
+        assert 'st.session_state["profiled_smiles"] = ""' in st_code
+        assert "Reference Ligand Preset" not in st_code
+        assert "preset_select_widget" not in st_code
+        assert 'st.form("single_profile_form", clear_on_submit=False, enter_to_submit=False)' in st_code
+        tour_block = st_code.split("def _apply_quick_tour", 1)[1].split("_GUIDE_SECTIONS =", 1)[0]
+        assert 'st.session_state["profiled_smiles"] = ""' in tour_block
+        assert "_std_smiles(cfg[\"smiles\"])" not in tour_block
+
 
 class TestFastAPIEndpoints:
     def test_health_and_presets_endpoints(self):
